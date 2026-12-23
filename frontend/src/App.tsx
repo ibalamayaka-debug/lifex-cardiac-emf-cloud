@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🍒 心脏淀粉样变性限制型心肌病 (18mm 厚壁 · 心尖保留 · 32 kPa 僵硬)',
+      p: { scenario: 'amyloid_restrictive', heart_rate_bpm: 84, conduction_scale: 0.82, active_tension_kpa: 132, afterload_mmhg: 102, wall_stiffness_kpa: 32.0 },
+    },
+    {
+      label: '⚡ Brugada 综合征心外膜传导延迟基质 (前壁心外膜跨壁离散)',
+      p: { scenario: 'brugada_epicardial', heart_rate_bpm: 74, conduction_scale: 0.78, active_tension_kpa: 122, afterload_mmhg: 92, wall_stiffness_kpa: 14.5 },
+    },
+    {
       label: '🔋 心梗瘢痕 + 双室 CRT 再同步挽救 (瘢痕电波绕行 + 双电极起搏)',
       p: { scenario: 'post_crt_scar', heart_rate_bpm: 76, conduction_scale: 0.90, active_tension_kpa: 122, afterload_mmhg: 90, wall_stiffness_kpa: 17.5 },
     },
@@ -291,6 +299,8 @@ export const App: React.FC = () => {
               <option value="afib_tachycardia">{t.scenAfib}</option>
               <option value="post_crt_scar">{t.scenCrtScar}</option>
               <option value="rv_apical_pacing">{t.scenRvPace}</option>
+              <option value="amyloid_restrictive">{t.scenAmyloid}</option>
+              <option value="brugada_epicardial">{t.scenBrugada}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

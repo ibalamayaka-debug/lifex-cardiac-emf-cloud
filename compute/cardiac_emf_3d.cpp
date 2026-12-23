@@ -170,6 +170,11 @@ namespace
       // Rapid AFib RVR: shortened diastolic filling -> mildly underfilled compact cavity
       return Point<3>(0.93 * R_ENDO_REF * p0[1], -0.95 * L_ENDO_REF * p0[0], 0.93 * R_ENDO_REF * p0[2]);
     }
+    if (scenario == "amyloid_restrictive")
+    {
+      // Cardiac Amyloidosis: markedly small, restricted cavity (low EDV ~90 mL!)
+      return Point<3>(0.86 * R_ENDO_REF * p0[1], -0.90 * L_ENDO_REF * p0[0], 0.86 * R_ENDO_REF * p0[2]);
+    }
     return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
@@ -232,6 +237,13 @@ namespace
       const double L = 0.95 * L_ENDO_REF + tau * (1.00 * H_APEX_REF);
       return Point<3>(R * uy, -L * ux, R * uz);
     }
+    if (scenario == "amyloid_restrictive")
+    {
+      // Cardiac Amyloidosis: small restrictive cavity + severely thickened infiltrative wall (~18 mm!)
+      const double R = 0.86 * R_ENDO_REF + tau * (1.62 * H_WALL_REF);
+      const double L = 0.90 * L_ENDO_REF + tau * (1.50 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
     const double R = R_ENDO_REF + tau * H_WALL_REF;
     const double L = L_ENDO_REF + tau * H_APEX_REF;
     return Point<3>(R * uy, -L * ux, R * uz);
@@ -271,6 +283,26 @@ namespace
     {
       // Mild diffuse hypertensive interstitial collagen stiffening
       return 0.92;
+    }
+    if (scenario == "amyloid_restrictive")
+    {
+      // Classic cardiac amyloidosis "apical sparing" (cherry-on-top!): infiltrated base/mid (0.58) vs preserved apex (0.96)
+      if (X[1] <= -0.056) return 0.96;
+      if (X[1] >= -0.032) return 0.58;
+      const double s  = (X[1] + 0.056) / 0.024;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.96 - 0.38 * sm;
+    }
+    if (scenario == "brugada_epicardial")
+    {
+      // Brugada anterior-basal outflow epicardial conduction slowing substrate (normal endocardium)
+      const Point<3> c_brug(0.006, -0.022, 0.024);
+      const double   dist = (X - c_brug).norm();
+      if (dist <= 0.012) return 0.36;
+      if (dist >= 0.024) return 1.0;
+      const double s  = (dist - 0.012) / 0.012;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.36 + 0.64 * sm;
     }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
@@ -953,10 +985,13 @@ namespace
           double purk_boost = 1.0;
           if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
                cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
-               cfg.scenario == "aortic_stenosis_concentric") && phi_c < 0.25)
+               cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "brugada_epicardial" ||
+               cfg.scenario == "amyloid_restrictive") && phi_c < 0.25)
             purk_boost = 1.65;
-          // Hypertrophic myofiber disarray or DCM conduction slowing
-          const double disarray_slow = (cfg.scenario == "dcm_mr_failure") ? 0.65 : (1.0 - 0.52 * hocm_c);
+          // Hypertrophic myofiber disarray, amyloid infiltration, or DCM conduction slowing
+          const double disarray_slow = (cfg.scenario == "dcm_mr_failure")
+                                           ? 0.65
+                                           : ((cfg.scenario == "amyloid_restrictive") ? 0.72 : (1.0 - 0.52 * hocm_c));
 
           Tensor<2, 3> D;
           for (unsigned int a = 0; a < 3; ++a)
@@ -1006,7 +1041,8 @@ namespace
         if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
             cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
             cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure" ||
-            cfg.scenario == "hfpef_hypertensive")
+            cfg.scenario == "hfpef_hypertensive" || cfg.scenario == "amyloid_restrictive" ||
+            cfg.scenario == "brugada_epicardial")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)
@@ -1360,9 +1396,11 @@ namespace
                                         ? 0.74
                                         : ((cfg.scenario == "aortic_stenosis_concentric")
                                                ? 0.72
-                                               : ((cfg.scenario == "hfpef_hypertensive")
-                                                      ? 0.86
-                                                      : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0)));
+                                               : ((cfg.scenario == "amyloid_restrictive")
+                                                      ? 0.70
+                                                      : ((cfg.scenario == "hfpef_hypertensive")
+                                                             ? 0.86
+                                                             : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0))));
             const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.35, 1.95);
             const double Ta_eff  = Ta_c * fs_gain;
 

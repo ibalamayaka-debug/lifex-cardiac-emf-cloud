@@ -54,6 +54,8 @@ class EMFSimParams:
             "afib_tachycardia",
             "post_crt_scar",
             "rv_apical_pacing",
+            "amyloid_restrictive",
+            "brugada_epicardial",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

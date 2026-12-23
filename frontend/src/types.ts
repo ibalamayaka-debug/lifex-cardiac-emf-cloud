@@ -9,6 +9,8 @@ export type ScenarioMode =
   | 'afib_tachycardia'
   | 'post_crt_scar'
   | 'rv_apical_pacing'
+  | 'amyloid_restrictive'
+  | 'brugada_epicardial'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'
