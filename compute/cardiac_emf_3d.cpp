@@ -175,6 +175,19 @@ namespace
       // Cardiac Amyloidosis: markedly small, restricted cavity (low EDV ~90 mL!)
       return Point<3>(0.86 * R_ENDO_REF * p0[1], -0.90 * L_ENDO_REF * p0[0], 0.86 * R_ENDO_REF * p0[2]);
     }
+    if (scenario == "takotsubo_apical_ballooning")
+    {
+      // Takotsubo stress cardiomyopathy: mild acute mid-to-apical systolic ballooning pouch (normal basal ring)
+      const double env = (r > 1e-6) ? apical_aneurysm_env(ux) : 0.0;
+      const double R_local = R_ENDO_REF + 0.0042 * (r * r) * env;
+      const double L_local = L_ENDO_REF + 0.0065 * (r * r) * env;
+      return Point<3>(R_local * p0[1], -L_local * p0[0], R_local * p0[2]);
+    }
+    if (scenario == "athlete_eccentric_lvh")
+    {
+      // Endurance Athlete's Heart: physiological eccentric remodeling (enlarged compliant cavity, EDV ~165 mL)
+      return Point<3>(1.12 * R_ENDO_REF * p0[1], -1.08 * L_ENDO_REF * p0[0], 1.12 * R_ENDO_REF * p0[2]);
+    }
     return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
@@ -244,6 +257,21 @@ namespace
       const double L = 0.90 * L_ENDO_REF + tau * (1.50 * H_APEX_REF);
       return Point<3>(R * uy, -L * ux, R * uz);
     }
+    if (scenario == "takotsubo_apical_ballooning")
+    {
+      // Takotsubo: non-fibrotic normal-thickness wall with acute mid-apical ballooning contour
+      const double env = apical_aneurysm_env(ux);
+      const double R   = (R_ENDO_REF + 0.0042 * env) + tau * H_WALL_REF;
+      const double L   = (L_ENDO_REF + 0.0065 * env) + tau * H_APEX_REF;
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "athlete_eccentric_lvh")
+    {
+      // Athlete's Heart: enlarged eccentric cavity + proportionate healthy myocardial hypertrophy (~12.7 mm)
+      const double R = 1.12 * R_ENDO_REF + tau * (1.15 * H_WALL_REF);
+      const double L = 1.08 * L_ENDO_REF + tau * (1.12 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
     const double R = R_ENDO_REF + tau * H_WALL_REF;
     const double L = L_ENDO_REF + tau * H_APEX_REF;
     return Point<3>(R * uy, -L * ux, R * uz);
@@ -303,6 +331,15 @@ namespace
       const double s  = (dist - 0.012) / 0.012;
       const double sm = s * s * (3.0 - 2.0 * s);
       return 0.36 + 0.64 * sm;
+    }
+    if (scenario == "takotsubo_apical_ballooning")
+    {
+      // Takotsubo "Broken Heart": hypercontractile basal ring (1.18) vs stunned akinetic mid-apex (0.14)!
+      if (X[1] <= -0.046) return 0.14;
+      if (X[1] >= -0.026) return 1.18;
+      const double s  = (X[1] + 0.046) / 0.020;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.14 + 1.04 * sm;
     }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
@@ -986,8 +1023,9 @@ namespace
           if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
                cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
                cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "brugada_epicardial" ||
-               cfg.scenario == "amyloid_restrictive") && phi_c < 0.25)
-            purk_boost = 1.65;
+               cfg.scenario == "amyloid_restrictive" || cfg.scenario == "takotsubo_apical_ballooning" ||
+               cfg.scenario == "athlete_eccentric_lvh") && phi_c < 0.25)
+            purk_boost = (cfg.scenario == "athlete_eccentric_lvh") ? 1.80 : 1.65;
           // Hypertrophic myofiber disarray, amyloid infiltration, or DCM conduction slowing
           const double disarray_slow = (cfg.scenario == "dcm_mr_failure")
                                            ? 0.65
@@ -1042,7 +1080,8 @@ namespace
             cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
             cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure" ||
             cfg.scenario == "hfpef_hypertensive" || cfg.scenario == "amyloid_restrictive" ||
-            cfg.scenario == "brugada_epicardial")
+            cfg.scenario == "brugada_epicardial" || cfg.scenario == "takotsubo_apical_ballooning" ||
+            cfg.scenario == "athlete_eccentric_lvh")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)

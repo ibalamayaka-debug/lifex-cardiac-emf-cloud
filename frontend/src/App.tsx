@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '💔 Takotsubo 应激性心尖球囊综合征 (基底超强收缩 + 心尖急性顿抑)',
+      p: { scenario: 'takotsubo_apical_ballooning', heart_rate_bpm: 96, conduction_scale: 0.96, active_tension_kpa: 145, afterload_mmhg: 88, wall_stiffness_kpa: 14.0 },
+    },
+    {
+      label: '🏃 耐力运动员离心重构心脏 (EDV ~165 mL · 52 bpm 高每搏量)',
+      p: { scenario: 'athlete_eccentric_lvh', heart_rate_bpm: 52, conduction_scale: 1.15, active_tension_kpa: 138, afterload_mmhg: 82, wall_stiffness_kpa: 12.0 },
+    },
+    {
       label: '🍒 心脏淀粉样变性限制型心肌病 (18mm 厚壁 · 心尖保留 · 32 kPa 僵硬)',
       p: { scenario: 'amyloid_restrictive', heart_rate_bpm: 84, conduction_scale: 0.82, active_tension_kpa: 132, afterload_mmhg: 102, wall_stiffness_kpa: 32.0 },
     },
@@ -301,6 +309,8 @@ export const App: React.FC = () => {
               <option value="rv_apical_pacing">{t.scenRvPace}</option>
               <option value="amyloid_restrictive">{t.scenAmyloid}</option>
               <option value="brugada_epicardial">{t.scenBrugada}</option>
+              <option value="takotsubo_apical_ballooning">{t.scenTakotsubo}</option>
+              <option value="athlete_eccentric_lvh">{t.scenAthlete}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

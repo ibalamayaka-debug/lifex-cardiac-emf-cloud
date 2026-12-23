@@ -11,6 +11,8 @@ export type ScenarioMode =
   | 'rv_apical_pacing'
   | 'amyloid_restrictive'
   | 'brugada_epicardial'
+  | 'takotsubo_apical_ballooning'
+  | 'athlete_eccentric_lvh'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

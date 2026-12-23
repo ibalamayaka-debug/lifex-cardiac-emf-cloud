@@ -56,6 +56,8 @@ class EMFSimParams:
             "rv_apical_pacing",
             "amyloid_restrictive",
             "brugada_epicardial",
+            "takotsubo_apical_ballooning",
+            "athlete_eccentric_lvh",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

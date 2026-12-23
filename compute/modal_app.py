@@ -71,9 +71,11 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v15-brugada-amyloid",
+            "rev": "v16-takotsubo-athlete",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
+                "takotsubo_apical_ballooning",
+                "athlete_eccentric_lvh",
                 "amyloid_restrictive",
                 "brugada_epicardial",
                 "post_crt_scar",
