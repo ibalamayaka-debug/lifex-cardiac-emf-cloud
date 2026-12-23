@@ -13,7 +13,12 @@ Interactive cloud-native 3D **Electro-Mechano-Fluid (EMF)** full-coupling cardia
    - Solves 2 genuine 3D FEM Laplace PDEs (transmural $\phi \in [0, 1]$ and apicobasal $\psi \in [0, 1]$) to build orthonormal myofiber triads $(\mathbf{f}_0, \mathbf{s}_0, \mathbf{n}_0)$ rotating helically from $+60^\circ$ (endocardium) to $-60^\circ$ (epicardium).
 3. **3D Anisotropic Monodomain Electrophysiology (Aliev-Panfilov Ionic Model)**
    - IMEX 3D Q1 FEM with fiber-aligned diffusion tensor $\mathbf{D}(\mathbf{f}_0, \mathbf{s}_0, \mathbf{n}_0)$, Purkinje endocardial breakthroughs, Local Activation Time (LAT) isochrones, and 3D dipole Pseudo-ECG Lead II synthesis.
-   - 4 clinical substrates: `sinus_healthy`, `lbbb_dyssynchrony`, `ischemic_scar`, and `crt_pacing`.
+   - 5 clinical substrates:
+     - **`hocm_lvot_obstruction`** — **Hypertrophic Obstructive Cardiomyopathy (HOCM)**: asymmetric `24.2 mm` basal-anteroseptal wall hypertrophy protruding into the subaortic LVOT, spatially heterogeneous 3D myofiber disarray (`±33°`), focal mid-septal fibrosis, prolonged APD repolarization strain, dynamic SAM-driven systolic LVOT obstruction gradient, diastolic stiffening (`HFpEF`), and high-velocity subaortic outflow jet (`180` ALE CFD steps).
+     - `sinus_healthy` — Normal sinus rhythm (Purkinje synchronous activation)
+     - `lbbb_dyssynchrony` — Left bundle branch block (wide QRS & electro-mechanical dyssynchrony)
+     - `ischemic_scar` — Anterior-apical myocardial infarction scar (wave detour & fibrotic akinesis)
+     - `crt_pacing` — Biventricular Cardiac Resynchronization Therapy (dual-lead pacing)
 4. **3D Active-Stress Orthotropic Hyperelastic Mechanics + 0D Closed-Loop Windkessel**
    - Coupled 3D Vector Q1 Newton-Raphson nonlinear elasticity with Neo-Hookean + fiber stiffening + Frank-Starling length-dependent active stress $T_a(V_m, \lambda_f)$ + pericardial Robin springs.
    - 4-phase closed-loop cardiac cycle (IVC → Systolic Ejection → IVR → Diastolic E/A Filling) against a 3-element arterial Windkessel model, yielding emergent **Pressure-Volume (PV) Loops**, **Wiggers Diagrams**, and **ventricular torsion**.

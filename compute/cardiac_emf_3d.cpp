@@ -92,7 +92,7 @@ namespace
 
   struct SimConfig
   {
-    std::string scenario         = "sinus_healthy"; // sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing
+    std::string scenario         = "sinus_healthy"; // sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing | hocm_lvot_obstruction
     double      heart_rate_bpm   = 72.0;
     double      conduction_scale = 1.0;
     double      active_tension_kpa = 125.0;
@@ -107,18 +107,37 @@ namespace
     return std::max(lo, std::min(hi, x));
   }
 
+  // Smooth asymmetric basal-anteroseptal hypertrophy envelope on unit hemisphere (p0/r)
+  // Protrudes inward into the subaortic LVOT (+x side, right below the aortic valve)
+  // AND thickens outward to ~24 mm septal wall thickness (classic clinical HOCM >20 mm)
+  inline double hocm_septal_env(double ux, double uy, double uz)
+  {
+    const double dx_ax  = (ux - 0.34) / 0.30;
+    const double dy_sep = (uy - 0.94) / 0.56;
+    const double dz_lat = uz / 0.72;
+    const double base_taper = clamp_d(ux / 0.14, 0.22, 1.0);
+    return base_taper * std::exp(-(dx_ax * dx_ax + dy_sep * dy_sep + dz_lat * dz_lat));
+  }
+
   // Right-handed prolate ellipsoid transform from deal.II unit hemisphere (x0 >= 0)
   // Maps base x0 = 0 -> y = 0 (top), apex x0 = +1 -> y = -L (bottom)
   // det(J) = +R^2 * L > 0 everywhere!
-  Point<3> map_fluid_point(const Point<3> &p0)
+  Point<3> map_fluid_point(const Point<3> &p0, bool is_hocm = false)
   {
+    if (is_hocm)
+    {
+      const double r = p0.norm();
+      const double env = (r > 1e-6) ? hocm_septal_env(p0[0] / r, p0[1] / r, p0[2] / r) : 0.0;
+      const double R_local = 0.90 * R_ENDO_REF - 0.0068 * (r * r) * env;
+      return Point<3>(R_local * p0[1], -0.96 * L_ENDO_REF * p0[0], R_local * p0[2]);
+    }
     const double x =  R_ENDO_REF * p0[1];
     const double y = -L_ENDO_REF * p0[0];
     const double z =  R_ENDO_REF * p0[2];
     return Point<3>(x, y, z);
   }
 
-  Point<3> map_solid_point(const Point<3> &p0)
+  Point<3> map_solid_point(const Point<3> &p0, bool is_hocm = false)
   {
     const double r = p0.norm();
     if (r < 1e-12)
@@ -127,14 +146,36 @@ namespace
     const double ux  = p0[0] / r;
     const double uy  = p0[1] / r;
     const double uz  = p0[2] / r;
+    if (is_hocm)
+    {
+      const double env    = hocm_septal_env(ux, uy, uz);
+      const double R_endo = 0.90 * R_ENDO_REF - 0.0068 * env;
+      const double H_wall = 1.18 * H_WALL_REF + 0.0112 * env; // 13 mm lateral -> 24.2 mm septum!
+      const double R      = R_endo + tau * H_wall;
+      const double L      = 0.96 * L_ENDO_REF + tau * (1.15 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
     const double R   = R_ENDO_REF + tau * H_WALL_REF;
     const double L   = L_ENDO_REF + tau * H_APEX_REF;
     return Point<3>(R * uy, -L * ux, R * uz);
   }
 
-  // Smooth scar mask: 1.0 = healthy viable myocardium, 0.0 = dense fibrotic infarct core
+  // Smooth scar/fibrosis mask: 1.0 = healthy viable myocardium, 0.04 = dense infarct core
   double compute_scar_viability(const Point<3> &X, const std::string &scenario)
   {
+    if (scenario == "hocm_lvot_obstruction")
+    {
+      // Focal patchy mid-septal replacement fibrosis inside the hypertrophied anteroseptal bulge
+      const Point<3> c_fib(0.022, -0.028, 0.002);
+      const double   dist = (X - c_fib).norm();
+      const double   r_core = 0.008;
+      const double   r_bz   = 0.018;
+      if (dist <= r_core) return 0.38;
+      if (dist >= r_bz)   return 1.0;
+      const double s  = (dist - r_core) / (r_bz - r_core);
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.38 + 0.62 * sm;
+    }
     if (scenario != "ischemic_scar")
       return 1.0;
     // Anterior-apical LAD territory infarct center
@@ -292,6 +333,7 @@ namespace
     std::vector<bool>    s_is_endo, s_is_epi, s_is_base;
     std::vector<bool>    f_is_endo, f_is_base, f_is_mitral, f_is_aortic;
     std::vector<double>  s_viability; // 1.0 healthy, 0.04 scar core
+    std::vector<double>  s_hocm_env;  // [0..1] HOCM basal-septal hypertrophy intensity
 
     // LDRBM Fiber architecture at every solid node & cell-center
     std::vector<double>       phi_transmural; // [0 endo .. 1 epi]
@@ -424,9 +466,10 @@ namespace
           unit_pts_f[i] = mp_f[i];
       }
 
-      // Apply right-handed prolate ellipsoid transformation
-      GridTools::transform(&map_solid_point, tria_s);
-      GridTools::transform(&map_fluid_point, tria_f);
+      // Apply right-handed prolate ellipsoid (or asymmetric HOCM septal hypertrophy) transformation
+      const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
+      GridTools::transform([is_hocm](const Point<3> &p) { return map_solid_point(p, is_hocm); }, tria_s);
+      GridTools::transform([is_hocm](const Point<3> &p) { return map_fluid_point(p, is_hocm); }, tria_f);
 
       ref_pts_s.resize(ns);
       ref_pts_f.resize(nf);
@@ -466,8 +509,16 @@ namespace
       s_is_epi.assign(ns, false);
       s_is_base.assign(ns, false);
       s_viability.resize(ns);
+      s_hocm_env.assign(ns, 0.0);
       for (unsigned int i = 0; i < ns; ++i)
+      {
         s_viability[i] = compute_scar_viability(ref_pts_s[i], cfg.scenario);
+        if (is_hocm)
+        {
+          const double r0 = std::max(unit_pts_s[i].norm(), 1e-8);
+          s_hocm_env[i] = hocm_septal_env(unit_pts_s[i][0] / r0, unit_pts_s[i][1] / r0, unit_pts_s[i][2] / r0);
+        }
+      }
 
       {
         std::vector<types::global_dof_index> fd(4);
@@ -511,18 +562,22 @@ namespace
             }
           }
         }
+        const double ao_cx = is_hocm ? (0.31 * R_ENDO_REF) : AORTIC_CX;
+        const double ao_r  = is_hocm ? (0.24 * R_ENDO_REF) : AORTIC_R; // SAM-narrowed LVOT outflow aperture
+        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : MITRAL_CX;
+        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : MITRAL_R;
         for (unsigned int i = 0; i < nf; ++i)
         {
           if (!f_is_base[i] || f_is_endo[i])
             continue;
-          const double dxm = ref_pts_f[i][0] - MITRAL_CX;
+          const double dxm = ref_pts_f[i][0] - mv_cx;
           const double dzm = ref_pts_f[i][2] - MITRAL_CZ;
-          if (dxm * dxm + dzm * dzm <= MITRAL_R * MITRAL_R)
+          if (dxm * dxm + dzm * dzm <= mv_r * mv_r)
             f_is_mitral[i] = true;
 
-          const double dxa = ref_pts_f[i][0] - AORTIC_CX;
+          const double dxa = ref_pts_f[i][0] - ao_cx;
           const double dza = ref_pts_f[i][2] - AORTIC_CZ;
-          if (dxa * dxa + dza * dza <= AORTIC_R * AORTIC_R)
+          if (dxa * dxa + dza * dza <= ao_r * ao_r)
             f_is_aortic[i] = true;
         }
       }
@@ -706,7 +761,16 @@ namespace
         Tensor<1, 3> ec = cross_product_3d(el, et);
         ec /= std::max(ec.norm(), 1e-12);
 
-        const double alpha = alpha_endo * (1.0 - phi_transmural[i]) + alpha_epi * phi_transmural[i];
+        double alpha = alpha_endo * (1.0 - phi_transmural[i]) + alpha_epi * phi_transmural[i];
+        // In HOCM, introduce genuine spatially heterogeneous myofiber disarray (+/-33 deg) inside hypertrophic septum!
+        if (cfg.scenario == "hocm_lvot_obstruction" && s_hocm_env[i] > 0.10)
+        {
+          const Point<3> &Xp = ref_pts_s[i];
+          const double disarray = 0.58 * s_hocm_env[i] *
+                                  std::sin(380.0 * Xp[0] + 260.0 * Xp[1]) *
+                                  std::cos(310.0 * Xp[2] + 0.5);
+          alpha += disarray;
+        }
         Tensor<1, 3> f0 = std::cos(alpha) * ec + std::sin(alpha) * el;
         f0 /= std::max(f0.norm(), 1e-12);
         Tensor<1, 3> s0 = et;
@@ -765,10 +829,11 @@ namespace
           cell->get_dof_indices(cdofs);
           cell_A = 0.0;
 
-          // Cell-averaged orthonormal fiber triad & viability
+          // Cell-averaged orthonormal fiber triad, viability, and HOCM disarray bulge
           Tensor<1, 3> fc, sc, nc;
           double viab_c = 0.0;
           double phi_c  = 0.0;
+          double hocm_c = 0.0;
           for (unsigned int j = 0; j < dpc; ++j)
           {
             fc     += f0_node[cdofs[j]];
@@ -776,22 +841,26 @@ namespace
             nc     += n0_node[cdofs[j]];
             viab_c += s_viability[cdofs[j]];
             phi_c  += phi_transmural[cdofs[j]];
+            hocm_c += s_hocm_env[cdofs[j]];
           }
           fc /= std::max(fc.norm(), 1e-12);
           sc /= std::max(sc.norm(), 1e-12);
           nc /= std::max(nc.norm(), 1e-12);
           viab_c /= dpc;
           phi_c  /= dpc;
+          hocm_c /= dpc;
 
-          // Fast endocardial Purkinje conduction layer in healthy / scar (blocked in LBBB)
+          // Fast endocardial Purkinje conduction layer in healthy / scar / HOCM (blocked in LBBB)
           double purk_boost = 1.0;
-          if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar") && phi_c < 0.25)
+          if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" || cfg.scenario == "hocm_lvot_obstruction") && phi_c < 0.25)
             purk_boost = 1.65;
+          // Hypertrophic myofiber disarray slows local conduction across thickened septum
+          const double disarray_slow = 1.0 - 0.52 * hocm_c;
 
           Tensor<2, 3> D;
           for (unsigned int a = 0; a < 3; ++a)
             for (unsigned int b = 0; b < 3; ++b)
-              D[a][b] = viab_c * purk_boost *
+              D[a][b] = viab_c * purk_boost * disarray_slow *
                         (D_f_base * fc[a] * fc[b] + D_s_base * sc[a] * sc[b] + D_n_base * nc[a] * nc[b]);
 
           for (unsigned int q = 0; q < quad.size(); ++q)
@@ -833,7 +902,7 @@ namespace
         if (s_viability[i] < 0.2)
           continue;
 
-        if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar")
+        if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" || cfg.scenario == "hocm_lvot_obstruction")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs (apical-septal, anterior-apical, posterior-mid)
           if (phi_transmural[i] < 0.45)
@@ -915,7 +984,9 @@ namespace
             const double ui = u[i];
             const double vi = v[i];
             const double du = -k_ap * ui * (ui - a_ap) * (ui - 1.0) - ui * vi + I_stim;
-            const double eps = eps0 + (mu1 * vi) / (ui + mu2);
+            // In HOCM, prolonged APD in hypertrophied septum drives transmural repolarization dispersion (ST-T strain)
+            const double eps0_loc = eps0 * (1.0 - 0.30 * s_hocm_env[i]);
+            const double eps = eps0_loc + (mu1 * vi) / (ui + mu2);
             const double dv = eps * (-vi - k_ap * ui * (ui - a_ap - 1.0));
             u[i] = clamp_d(ui + h * du, 0.0, 1.08);
             v[i] = clamp_d(vi + h * dv, 0.0, 6.0);
@@ -1148,8 +1219,9 @@ namespace
             const double lam_n = std::sqrt(I4n);
             const double ef = std::max(I4f - 1.0, 0.0);
 
-            // Frank-Starling length-dependent active stress modulation (1.35x thick-wall calibration)
-            const double fs_gain = clamp_d(1.35 * (1.0 + 1.3 * (lam_f - 0.90)), 0.45, 1.95);
+            // Frank-Starling length-dependent active stress modulation (thick-wall HOCM calibration)
+            const double wall_cal = (cfg.scenario == "hocm_lvot_obstruction") ? 0.74 : 1.0;
+            const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.38, 1.95);
             const double Ta_eff  = Ta_c * fs_gain;
 
             // 1st Piola-Kirchhoff stress P = P_iso + P_fiber_pas + P_act
@@ -1380,9 +1452,10 @@ namespace
         }
       };
 
-      // Initialize at End-Diastole (p_ED = 9.5 mmHg)
+      // Initialize at End-Diastole (p_ED = 9.5 mmHg normal, 16.0 mmHg stiff diastolic HOCM)
+      const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
       std::vector<double> Ta(ns, 0.0);
-      double p_lv_mmhg = 9.5;
+      double p_lv_mmhg = is_hocm ? 16.0 : 9.5;
       double p_ao_mmhg = clamp_d(cfg.afterload_mmhg, 55.0, 160.0) * 0.86;
       double p_wk_mmhg = p_ao_mmhg;
       disp = 0.0;
@@ -1543,14 +1616,14 @@ namespace
 
         if (phase == 0) // IVC: hold V == v_ivc_target while p_lv rises until p_lv >= p_ao
         {
-          double p_try = std::max(p_lv_mmhg, 9.5);
+          double p_try = std::max(p_lv_mmhg, is_hocm ? 16.0 : 9.5);
           double v_try = eval_vol(p_try);
           // Compliance estimate dV/dP ~ 0.65 mL/mmHg
           for (int k = 0; k < 4; ++k)
           {
             const double err = v_ivc_target - v_try;
             if (std::abs(err) < 0.25) break;
-            p_try = clamp_d(p_try + err / 0.55, 5.0, 220.0);
+            p_try = clamp_d(p_try + err / 0.55, 5.0, 260.0);
             v_try = eval_vol(p_try);
           }
           p_lv_mmhg = p_try;
@@ -1562,14 +1635,18 @@ namespace
             phase = 1; // Open aortic valve -> Systolic Ejection!
         }
 
-        if (phase == 1) // Systolic Ejection: Q_ao = -(V - V_prev)/dt, p_lv = p_ao(Q_ao) + R_av*Q_ao
+        if (phase == 1) // Systolic Ejection: Q_ao = -(V - V_prev)/dt, p_lv = p_ao(Q_ao) + R_lvot_dyn*Q_ao
         {
           double p_try = std::max(p_lv_mmhg, p_ao_mmhg);
-          for (int k = 0; k < 4; ++k)
+          for (int k = 0; k < 6; ++k)
           {
             const double v_try = eval_vol(p_try);
             const double q_try = std::max(0.0, (v_prev_ml - v_try) / dt);
-            const double p_target = wk_step(q_try) + R_av * q_try;
+            // In HOCM, dynamic SAM narrows LVOT nonlinearly as cavity empties -> 55-75 mmHg subaortic gradient!
+            const double r_outflow = is_hocm
+                ? (R_av + 0.095 * clamp_d((edv_ml - v_try) / std::max(0.32 * edv_ml, 1.0), 0.20, 1.25))
+                : R_av;
+            const double p_target = clamp_d(wk_step(q_try) + r_outflow * q_try, 40.0, 260.0);
             if (std::abs(p_target - p_try) < 0.6)
             {
               p_try = p_target;
@@ -1577,7 +1654,7 @@ namespace
               q_ao  = q_try;
               break;
             }
-            p_try = 0.55 * p_try + 0.45 * p_target;
+            p_try = 0.65 * p_try + 0.35 * p_target;
             v_now = v_try;
             q_ao  = q_try;
           }
@@ -1603,7 +1680,7 @@ namespace
           {
             const double err = v_ivr_target - v_try;
             if (std::abs(err) < 0.3) break;
-            p_try = clamp_d(p_try + err / 0.70, 4.0, 180.0);
+            p_try = clamp_d(p_try + err / 0.70, 4.0, 240.0);
             v_try = eval_vol(p_try);
           }
           p_lv_mmhg = p_try;
@@ -1611,16 +1688,17 @@ namespace
           p_ao_mmhg = wk_step(0.0);
           p_wk_mmhg = p_ao_mmhg;
 
-          if (p_lv_mmhg <= 11.5 || t_frac > 0.54)
+          if (p_lv_mmhg <= (is_hocm ? 17.5 : 11.5) || t_frac > 0.54)
             phase = 3; // Open mitral valve -> Diastolic Filling!
         }
 
         if (phase == 3) // Diastolic Filling: passive E-wave + atrial contraction A-wave
         {
-          // Physiological left atrial driving pressure (E-wave + late A-wave at t_frac in [0.80, 0.96])
-          const double a_wave = 3.8 * std::exp(-std::pow((t_frac - 0.88) / 0.055, 2.0));
-          const double p_la   = 10.5 + a_wave;
-          double p_try = clamp_d(p_la - 1.5, 4.5, 22.0);
+          // Physiological left atrial driving pressure (elevated LA + strong A-wave kick in stiff HOCM!)
+          const double a_amp  = is_hocm ? 5.8 : 3.8;
+          const double a_wave = a_amp * std::exp(-std::pow((t_frac - 0.88) / 0.055, 2.0));
+          const double p_la   = (is_hocm ? 17.2 : 10.5) + a_wave;
+          double p_try = clamp_d(p_la - 1.5, 4.5, 28.0);
           for (int k = 0; k < 3; ++k)
           {
             const double v_try = eval_vol(p_try);
@@ -1658,7 +1736,8 @@ namespace
     {
       const unsigned int nf = dof_f_scal.n_dofs();
       const unsigned int ns = dof_s_scal.n_dofs();
-      const int n_sub = 2; // 120 coupled 3D ALE Navier-Stokes steps (~6.9 ms) on 3,072 HEX8 blood cells (~9s)
+      const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
+      const int n_sub = is_hocm ? 3 : 2; // 180 steps for high-speed HOCM LVOT jet, 120 for standard cases
       const int n_cfd_steps = n_mech * n_sub;
       const double dt_f = T_cycle / static_cast<double>(n_cfd_steps);
 
@@ -2039,12 +2118,14 @@ namespace
         const bool aortic_open = (ph == 1 && dvol_dt < -1e-7);
 
         // Compute parabolic mitral inflow peak velocity matching exact geometric expansion dvol_dt
+        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : MITRAL_CX;
+        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : MITRAL_R;
         double v_mitral_peak = 0.0;
         if (mitral_open)
         {
-          const double A_mitral = PI * MITRAL_R * MITRAL_R;
+          const double A_mitral = PI * mv_r * mv_r;
           // Parabolic profile average = 0.5 * v_peak -> v_peak = 2 * Q / A
-          v_mitral_peak = clamp_d(2.0 * dvol_dt / std::max(A_mitral, 1e-6), 0.0, 1.8);
+          v_mitral_peak = clamp_d(2.0 * dvol_dt / std::max(A_mitral, 1e-6), 0.0, 2.0);
         }
 
         // Apply Dirichlet BCs for each component cleanly on a copy or per-component
@@ -2059,9 +2140,9 @@ namespace
           {
             if (mitral_open && f_is_mitral[i])
             {
-              const double dx = ref_pts_f[i][0] - MITRAL_CX;
+              const double dx = ref_pts_f[i][0] - mv_cx;
               const double dz = ref_pts_f[i][2] - MITRAL_CZ;
-              const double r2 = (dx * dx + dz * dz) / (MITRAL_R * MITRAL_R);
+              const double r2 = (dx * dx + dz * dz) / (mv_r * mv_r);
               const double prof = std::max(0.0, 1.0 - r2);
               // Slightly tilted transmitral jet toward lateral-apical wall -> classic LV diastolic vortex ring!
               bc_vel[0][i] = w_ale[0][i] + 0.24 * v_mitral_peak * prof;
@@ -2211,14 +2292,15 @@ namespace
             v_tmp[c] = vn;
           }
           double um = std::sqrt(v_tmp[0] * v_tmp[0] + v_tmp[1] * v_tmp[1] + v_tmp[2] * v_tmp[2]);
-          if (um > 2.2)
+          const double u_cap = is_hocm ? 3.5 : 2.2;
+          if (um > u_cap)
           {
-            const double sc = 2.2 / um;
+            const double sc = u_cap / um;
             v_tmp[0] *= sc; v_tmp[1] *= sc; v_tmp[2] *= sc;
-            um = 2.2;
+            um = u_cap;
           }
           vel[0][i] = v_tmp[0]; vel[1][i] = v_tmp[1]; vel[2][i] = v_tmp[2];
-          p_fluid[i] = clamp_d(0.85 * p_fluid[i] + dp_vec[i], -6000.0, 6000.0);
+          p_fluid[i] = clamp_d(0.85 * p_fluid[i] + dp_vec[i], -12000.0, 12000.0);
           if (um > u_max_step) u_max_step = um;
         }
         if (cstep % n_sub == 0)

@@ -71,9 +71,9 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v8",
-            "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF",
-            "scenarios": ["sinus_healthy", "lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"],
+            "rev": "v10-hocm-cal",
+            "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-HOCM",
+            "scenarios": ["hocm_lvot_obstruction", "sinus_healthy", "lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"],
         }
 
     @web_app.post("/simulate")

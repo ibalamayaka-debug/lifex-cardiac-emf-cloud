@@ -1,4 +1,5 @@
 export type ScenarioMode =
+  | 'hocm_lvot_obstruction'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

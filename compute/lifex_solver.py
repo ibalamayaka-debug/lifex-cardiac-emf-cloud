@@ -34,7 +34,7 @@ PHASE_NAMES = ["IVC", "Systolic Ejection", "IVR", "Diastolic Filling"]
 
 @dataclass(frozen=True)
 class EMFSimParams:
-    scenario: str = "sinus_healthy"     # sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing
+    scenario: str = "sinus_healthy"     # hocm_lvot_obstruction | sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing
     heart_rate_bpm: float = 72.0        # Cardiac rhythm [50 .. 120 bpm]
     conduction_scale: float = 1.0       # Myocardial conduction velocity scale [0.5 .. 1.6]
     active_tension_kpa: float = 125.0   # Peak myofiber active tension [65 .. 200 kPa]
@@ -43,7 +43,7 @@ class EMFSimParams:
 
     def normalized(self) -> "EMFSimParams":
         s_raw = str(self.scenario).lower().strip()
-        if s_raw in ("lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"):
+        if s_raw in ("hocm_lvot_obstruction", "lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"):
             scenario = s_raw
         else:
             scenario = "sinus_healthy"
@@ -78,9 +78,13 @@ def _poly_to_ascii(poly) -> str:
     w = vtk.vtkXMLPolyDataWriter()
     w.SetWriteToOutputString(True)
     w.SetInputData(poly)
-    w.SetDataModeToAscii()
+    w.SetDataModeToBinary()
+    w.SetCompressorTypeToZLib()
+    w.SetHeaderTypeToUInt32()
+    if hasattr(w, "SetIdTypeToInt32"):
+        w.SetIdTypeToInt32()
     if w.Write() != 1:
-        raise RuntimeError("Failed serializing VTP")
+        raise RuntimeError("Failed serializing binary-zlib VTP")
     return w.GetOutputString()
 
 

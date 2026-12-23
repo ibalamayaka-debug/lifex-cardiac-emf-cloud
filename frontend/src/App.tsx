@@ -27,12 +27,12 @@ import type {
 } from './types';
 
 const DEFAULT_PARAMS: EMFSimParams = {
-  scenario: 'sinus_healthy',
-  heart_rate_bpm: 72,
-  conduction_scale: 1.0,
-  active_tension_kpa: 125,
-  afterload_mmhg: 90,
-  wall_stiffness_kpa: 14.0,
+  scenario: 'hocm_lvot_obstruction',
+  heart_rate_bpm: 78,
+  conduction_scale: 0.9,
+  active_tension_kpa: 155,
+  afterload_mmhg: 95,
+  wall_stiffness_kpa: 24.0,
 };
 
 function makeCachedResp(m: EMFSimMetrics): EMFSimResponse {
@@ -189,6 +189,10 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🔥 肥厚型梗阻性心肌病 HOCM (24mm 室间隔肥厚 · 纤维紊乱 · LVOT 梗阻射流)',
+      p: { scenario: 'hocm_lvot_obstruction', heart_rate_bpm: 78, conduction_scale: 0.9, active_tension_kpa: 155, afterload_mmhg: 95, wall_stiffness_kpa: 24.0 },
+    },
+    {
       label: '🫀 正常窦性心律 (Purkinje 同步 · 72 bpm)',
       p: { scenario: 'sinus_healthy', heart_rate_bpm: 72, conduction_scale: 1.0, active_tension_kpa: 125, afterload_mmhg: 90, wall_stiffness_kpa: 14.0 },
     },
@@ -241,6 +245,7 @@ export const App: React.FC = () => {
               value={params.scenario}
               onChange={(e) => setParams({ ...params, scenario: e.target.value as ScenarioMode })}
             >
+              <option value="hocm_lvot_obstruction">{t.scenHocm}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

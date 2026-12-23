@@ -9,7 +9,7 @@ export interface Env {
 }
 
 interface EMFSimParams {
-  scenario: 'sinus_healthy' | 'lbbb_dyssynchrony' | 'ischemic_scar' | 'crt_pacing';
+  scenario: 'hocm_lvot_obstruction' | 'sinus_healthy' | 'lbbb_dyssynchrony' | 'ischemic_scar' | 'crt_pacing';
   heart_rate_bpm: number;
   conduction_scale: number;
   active_tension_kpa: number;
@@ -43,7 +43,9 @@ function jsonResp(data: unknown, status: number, env: Env): Response {
 function normalize(raw: Partial<EMFSimParams>): EMFSimParams {
   const sRaw = String(raw.scenario ?? 'sinus_healthy').toLowerCase().trim();
   const scenario: EMFSimParams['scenario'] =
-    sRaw === 'lbbb_dyssynchrony'
+    sRaw === 'hocm_lvot_obstruction'
+      ? 'hocm_lvot_obstruction'
+      : sRaw === 'lbbb_dyssynchrony'
       ? 'lbbb_dyssynchrony'
       : sRaw === 'ischemic_scar'
       ? 'ischemic_scar'
