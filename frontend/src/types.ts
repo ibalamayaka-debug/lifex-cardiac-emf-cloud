@@ -7,6 +7,8 @@ export type ScenarioMode =
   | 'rbbb_strain'
   | 'hfpef_hypertensive'
   | 'afib_tachycardia'
+  | 'post_crt_scar'
+  | 'rv_apical_pacing'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

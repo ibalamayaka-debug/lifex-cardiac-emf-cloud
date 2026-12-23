@@ -71,9 +71,11 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v13-hfpef-afib",
+            "rev": "v14-crtscar-rvpace",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
+                "post_crt_scar",
+                "rv_apical_pacing",
                 "hfpef_hypertensive",
                 "afib_tachycardia",
                 "wpw_preexcitation",

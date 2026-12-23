@@ -272,7 +272,7 @@ namespace
       // Mild diffuse hypertensive interstitial collagen stiffening
       return 0.92;
     }
-    if (scenario != "ischemic_scar")
+    if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
     // Anterior-apical LAD territory infarct center
     const Point<3> c_infarct(0.008, -0.056, 0.020);
@@ -1048,13 +1048,19 @@ namespace
           if (X[0] < -0.016 && X[1] > -0.060 && X[1] < -0.018 && std::abs(X[2]) < 0.020)
             stim_delay[i] = 0.000;
         }
-        else if (cfg.scenario == "crt_pacing")
+        else if (cfg.scenario == "crt_pacing" || cfg.scenario == "post_crt_scar")
         {
           // Biventricular CRT pacing: RV septal lead + LV lateral epicardial lead simultaneously!
           if (X[0] < -0.016 && X[1] > -0.058 && X[1] < -0.020 && std::abs(X[2]) < 0.019)
             stim_delay[i] = 0.000;
           if (phi_transmural[i] > 0.55 && X[0] > 0.020 && X[1] > -0.055 && X[1] < -0.016 && std::abs(X[2]) < 0.020)
             stim_delay[i] = 0.002;
+        }
+        else if (cfg.scenario == "rv_apical_pacing")
+        {
+          // Single-lead RV apical pacemaker: non-physiologic apex-septal single breakthrough sweeping upward to lateral base!
+          if (X[0] < -0.004 && X[1] < -0.056 && std::abs(X[2]) < 0.018)
+            stim_delay[i] = 0.000;
         }
       }
 

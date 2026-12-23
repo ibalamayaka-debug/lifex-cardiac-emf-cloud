@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🔋 心梗瘢痕 + 双室 CRT 再同步挽救 (瘢痕电波绕行 + 双电极起搏)',
+      p: { scenario: 'post_crt_scar', heart_rate_bpm: 76, conduction_scale: 0.90, active_tension_kpa: 122, afterload_mmhg: 90, wall_stiffness_kpa: 17.5 },
+    },
+    {
+      label: '⚡ 右室心尖起搏诱发机械不同步 (RV Apical Pacing · 心尖逆行激动)',
+      p: { scenario: 'rv_apical_pacing', heart_rate_bpm: 72, conduction_scale: 0.78, active_tension_kpa: 112, afterload_mmhg: 96, wall_stiffness_kpa: 16.5 },
+    },
+    {
       label: '💓 高血压僵硬舒张心衰 HFpEF (30 kPa 僵硬壁 · 135 mmHg 后负荷)',
       p: { scenario: 'hfpef_hypertensive', heart_rate_bpm: 78, conduction_scale: 0.96, active_tension_kpa: 155, afterload_mmhg: 135, wall_stiffness_kpa: 30.0 },
     },
@@ -281,6 +289,8 @@ export const App: React.FC = () => {
               <option value="rbbb_strain">{t.scenRbbb}</option>
               <option value="hfpef_hypertensive">{t.scenHfpef}</option>
               <option value="afib_tachycardia">{t.scenAfib}</option>
+              <option value="post_crt_scar">{t.scenCrtScar}</option>
+              <option value="rv_apical_pacing">{t.scenRvPace}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>
