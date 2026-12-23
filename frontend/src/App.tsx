@@ -189,6 +189,18 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🫧 扩张型心衰 + 二尖瓣反流 DCM-MR (EDV ~225mL · 收缩双股射流)',
+      p: { scenario: 'dcm_mr_failure', heart_rate_bpm: 92, conduction_scale: 0.78, active_tension_kpa: 185, afterload_mmhg: 68, wall_stiffness_kpa: 11.0 },
+    },
+    {
+      label: '🩹 心梗后心尖室壁瘤 + 反向膨出 (心尖囊袋淤滞血栓区)',
+      p: { scenario: 'apical_aneurysm_thrombus', heart_rate_bpm: 86, conduction_scale: 0.88, active_tension_kpa: 118, afterload_mmhg: 92, wall_stiffness_kpa: 18.0 },
+    },
+    {
+      label: '🪨 重度主动脉瓣狭窄向心肥厚 AS-LVH (17.5mm 厚壁 · 高压差)',
+      p: { scenario: 'aortic_stenosis_concentric', heart_rate_bpm: 76, conduction_scale: 0.92, active_tension_kpa: 165, afterload_mmhg: 100, wall_stiffness_kpa: 22.0 },
+    },
+    {
       label: '🔥 肥厚型梗阻性心肌病 HOCM (24mm 室间隔肥厚 · 纤维紊乱 · LVOT 梗阻射流)',
       p: { scenario: 'hocm_lvot_obstruction', heart_rate_bpm: 78, conduction_scale: 0.9, active_tension_kpa: 155, afterload_mmhg: 95, wall_stiffness_kpa: 24.0 },
     },
@@ -246,6 +258,9 @@ export const App: React.FC = () => {
               onChange={(e) => setParams({ ...params, scenario: e.target.value as ScenarioMode })}
             >
               <option value="hocm_lvot_obstruction">{t.scenHocm}</option>
+              <option value="dcm_mr_failure">{t.scenDcmMr}</option>
+              <option value="apical_aneurysm_thrombus">{t.scenAneurysm}</option>
+              <option value="aortic_stenosis_concentric">{t.scenAsLvh}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>
@@ -366,7 +381,7 @@ export const App: React.FC = () => {
           <section className="panel-section">
             <div className="section-title"><Database size={14} /> {t.recentCases}</div>
             <div className="cache-list">
-              {cachedList.slice(0, 8).map((c) => (
+              {cachedList.slice(0, 16).map((c) => (
                 <button
                   key={c.case_key}
                   type="button"

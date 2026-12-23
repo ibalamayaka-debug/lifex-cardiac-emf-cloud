@@ -43,7 +43,15 @@ class EMFSimParams:
 
     def normalized(self) -> "EMFSimParams":
         s_raw = str(self.scenario).lower().strip()
-        if s_raw in ("hocm_lvot_obstruction", "lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"):
+        if s_raw in (
+            "hocm_lvot_obstruction",
+            "dcm_mr_failure",
+            "apical_aneurysm_thrombus",
+            "aortic_stenosis_concentric",
+            "lbbb_dyssynchrony",
+            "ischemic_scar",
+            "crt_pacing",
+        ):
             scenario = s_raw
         else:
             scenario = "sinus_healthy"

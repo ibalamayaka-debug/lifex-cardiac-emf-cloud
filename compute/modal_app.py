@@ -71,9 +71,18 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v10-hocm-cal",
-            "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-HOCM",
-            "scenarios": ["hocm_lvot_obstruction", "sinus_healthy", "lbbb_dyssynchrony", "ischemic_scar", "crt_pacing"],
+            "rev": "v11-dcm-aneurysm-as",
+            "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
+            "scenarios": [
+                "dcm_mr_failure",
+                "apical_aneurysm_thrombus",
+                "aortic_stenosis_concentric",
+                "hocm_lvot_obstruction",
+                "sinus_healthy",
+                "lbbb_dyssynchrony",
+                "ischemic_scar",
+                "crt_pacing",
+            ],
         }
 
     @web_app.post("/simulate")

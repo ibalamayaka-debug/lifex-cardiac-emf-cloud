@@ -1,5 +1,8 @@
 export type ScenarioMode =
   | 'hocm_lvot_obstruction'
+  | 'dcm_mr_failure'
+  | 'apical_aneurysm_thrombus'
+  | 'aortic_stenosis_concentric'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

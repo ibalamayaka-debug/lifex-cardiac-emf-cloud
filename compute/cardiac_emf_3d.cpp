@@ -92,7 +92,7 @@ namespace
 
   struct SimConfig
   {
-    std::string scenario         = "sinus_healthy"; // sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing | hocm_lvot_obstruction
+    std::string scenario         = "sinus_healthy"; // sinus_healthy | lbbb_dyssynchrony | ischemic_scar | crt_pacing | hocm_lvot_obstruction | dcm_mr_failure | apical_aneurysm_thrombus | aortic_stenosis_concentric
     double      heart_rate_bpm   = 72.0;
     double      conduction_scale = 1.0;
     double      active_tension_kpa = 125.0;
@@ -119,25 +119,51 @@ namespace
     return base_taper * std::exp(-(dx_ax * dx_ax + dy_sep * dy_sep + dz_lat * dz_lat));
   }
 
+  // Smooth apical aneurysm sac envelope near LV apex (ux -> 1.0)
+  inline double apical_aneurysm_env(double ux)
+  {
+    const double s = clamp_d((ux - 0.66) / 0.34, 0.0, 1.0);
+    return s * s * (3.0 - 2.0 * s);
+  }
+
   // Right-handed prolate ellipsoid transform from deal.II unit hemisphere (x0 >= 0)
   // Maps base x0 = 0 -> y = 0 (top), apex x0 = +1 -> y = -L (bottom)
   // det(J) = +R^2 * L > 0 everywhere!
-  Point<3> map_fluid_point(const Point<3> &p0, bool is_hocm = false)
+  Point<3> map_fluid_point(const Point<3> &p0, const std::string &scenario)
   {
-    if (is_hocm)
+    const double r = p0.norm();
+    const double ux = (r > 1e-6) ? (p0[0] / r) : 0.0;
+    const double uy = (r > 1e-6) ? (p0[1] / r) : 0.0;
+    const double uz = (r > 1e-6) ? (p0[2] / r) : 0.0;
+
+    if (scenario == "hocm_lvot_obstruction")
     {
-      const double r = p0.norm();
-      const double env = (r > 1e-6) ? hocm_septal_env(p0[0] / r, p0[1] / r, p0[2] / r) : 0.0;
+      const double env = (r > 1e-6) ? hocm_septal_env(ux, uy, uz) : 0.0;
       const double R_local = 0.90 * R_ENDO_REF - 0.0068 * (r * r) * env;
       return Point<3>(R_local * p0[1], -0.96 * L_ENDO_REF * p0[0], R_local * p0[2]);
     }
-    const double x =  R_ENDO_REF * p0[1];
-    const double y = -L_ENDO_REF * p0[0];
-    const double z =  R_ENDO_REF * p0[2];
-    return Point<3>(x, y, z);
+    if (scenario == "dcm_mr_failure")
+    {
+      // Spherical dilated cardiomyopathy cavity (EDV ~ 195 mL)
+      return Point<3>(1.22 * R_ENDO_REF * p0[1], -1.10 * L_ENDO_REF * p0[0], 1.22 * R_ENDO_REF * p0[2]);
+    }
+    if (scenario == "apical_aneurysm_thrombus")
+    {
+      // Protruding thin-walled post-MI apical aneurysm pouch
+      const double env = (r > 1e-6) ? apical_aneurysm_env(ux) : 0.0;
+      const double R_local = R_ENDO_REF + 0.0055 * (r * r) * env;
+      const double L_local = L_ENDO_REF + 0.0115 * (r * r) * env;
+      return Point<3>(R_local * p0[1], -L_local * p0[0], R_local * p0[2]);
+    }
+    if (scenario == "aortic_stenosis_concentric")
+    {
+      // Slightly smaller concentric LVH cavity under fixed severe AS
+      return Point<3>(0.94 * R_ENDO_REF * p0[1], -0.98 * L_ENDO_REF * p0[0], 0.94 * R_ENDO_REF * p0[2]);
+    }
+    return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
-  Point<3> map_solid_point(const Point<3> &p0, bool is_hocm = false)
+  Point<3> map_solid_point(const Point<3> &p0, const std::string &scenario)
   {
     const double r = p0.norm();
     if (r < 1e-12)
@@ -146,7 +172,8 @@ namespace
     const double ux  = p0[0] / r;
     const double uy  = p0[1] / r;
     const double uz  = p0[2] / r;
-    if (is_hocm)
+
+    if (scenario == "hocm_lvot_obstruction")
     {
       const double env    = hocm_septal_env(ux, uy, uz);
       const double R_endo = 0.90 * R_ENDO_REF - 0.0068 * env;
@@ -155,8 +182,34 @@ namespace
       const double L      = 0.96 * L_ENDO_REF + tau * (1.15 * H_APEX_REF);
       return Point<3>(R * uy, -L * ux, R * uz);
     }
-    const double R   = R_ENDO_REF + tau * H_WALL_REF;
-    const double L   = L_ENDO_REF + tau * H_APEX_REF;
+    if (scenario == "dcm_mr_failure")
+    {
+      // Dilated spherical LV with thinned wall (~8.6 mm)
+      const double R = 1.22 * R_ENDO_REF + tau * (0.78 * H_WALL_REF);
+      const double L = 1.10 * L_ENDO_REF + tau * (0.80 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "apical_aneurysm_thrombus")
+    {
+      // Normal basal wall thinning down to 5.0 mm fibrotic apical aneurysm pouch!
+      const double env    = apical_aneurysm_env(ux);
+      const double R_endo = R_ENDO_REF + 0.0055 * env;
+      const double L_endo = L_ENDO_REF + 0.0115 * env;
+      const double H_wall = H_WALL_REF * (1.0 - 0.45 * env);
+      const double H_apex = H_APEX_REF * (1.0 - 0.32 * env);
+      const double R      = R_endo + tau * H_wall;
+      const double L      = L_endo + tau * H_apex;
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "aortic_stenosis_concentric")
+    {
+      // Uniform severe concentric LVH (~17.5 mm thick wall all around!)
+      const double R = 0.94 * R_ENDO_REF + tau * (1.58 * H_WALL_REF);
+      const double L = 0.98 * L_ENDO_REF + tau * (1.45 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    const double R = R_ENDO_REF + tau * H_WALL_REF;
+    const double L = L_ENDO_REF + tau * H_APEX_REF;
     return Point<3>(R * uy, -L * ux, R * uz);
   }
 
@@ -175,6 +228,20 @@ namespace
       const double s  = (dist - r_core) / (r_bz - r_core);
       const double sm = s * s * (3.0 - 2.0 * s);
       return 0.38 + 0.62 * sm;
+    }
+    if (scenario == "apical_aneurysm_thrombus")
+    {
+      // Dense transmural apical aneurysm scar (y < -62 mm -> non-contractile dyskinetic pouch!)
+      if (X[1] <= -0.064) return 0.04;
+      if (X[1] >= -0.048) return 1.0;
+      const double s  = (X[1] + 0.064) / 0.016;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.04 + 0.96 * sm;
+    }
+    if (scenario == "dcm_mr_failure")
+    {
+      // Diffuse mild interstitial fibrosis in dilated failing myocardium
+      return 0.82;
     }
     if (scenario != "ischemic_scar")
       return 1.0;
@@ -466,10 +533,13 @@ namespace
           unit_pts_f[i] = mp_f[i];
       }
 
-      // Apply right-handed prolate ellipsoid (or asymmetric HOCM septal hypertrophy) transformation
+      // Apply right-handed prolate ellipsoid (or specialized pathology anatomy) transformation
       const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
-      GridTools::transform([is_hocm](const Point<3> &p) { return map_solid_point(p, is_hocm); }, tria_s);
-      GridTools::transform([is_hocm](const Point<3> &p) { return map_fluid_point(p, is_hocm); }, tria_f);
+      const bool is_dcm  = (cfg.scenario == "dcm_mr_failure");
+      const bool is_as   = (cfg.scenario == "aortic_stenosis_concentric");
+      const std::string scen = cfg.scenario;
+      GridTools::transform([&scen](const Point<3> &p) { return map_solid_point(p, scen); }, tria_s);
+      GridTools::transform([&scen](const Point<3> &p) { return map_fluid_point(p, scen); }, tria_f);
 
       ref_pts_s.resize(ns);
       ref_pts_f.resize(nf);
@@ -562,10 +632,10 @@ namespace
             }
           }
         }
-        const double ao_cx = is_hocm ? (0.31 * R_ENDO_REF) : AORTIC_CX;
-        const double ao_r  = is_hocm ? (0.24 * R_ENDO_REF) : AORTIC_R; // SAM-narrowed LVOT outflow aperture
-        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : MITRAL_CX;
-        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : MITRAL_R;
+        const double ao_cx = is_hocm ? (0.31 * R_ENDO_REF) : (is_dcm ? (0.44 * R_ENDO_REF) : (is_as ? (0.34 * R_ENDO_REF) : AORTIC_CX));
+        const double ao_r  = is_as   ? (0.21 * R_ENDO_REF) : (is_hocm ? (0.24 * R_ENDO_REF) : (is_dcm ? (0.34 * R_ENDO_REF) : AORTIC_R));
+        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : (is_dcm ? (-0.42 * R_ENDO_REF) : MITRAL_CX);
+        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : (is_dcm ? (0.44 * R_ENDO_REF) : MITRAL_R);
         for (unsigned int i = 0; i < nf; ++i)
         {
           if (!f_is_base[i] || f_is_endo[i])
@@ -850,12 +920,14 @@ namespace
           phi_c  /= dpc;
           hocm_c /= dpc;
 
-          // Fast endocardial Purkinje conduction layer in healthy / scar / HOCM (blocked in LBBB)
+          // Fast endocardial Purkinje conduction layer in sinus / scar / HOCM / AS / aneurysm (blocked in LBBB / DCM)
           double purk_boost = 1.0;
-          if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" || cfg.scenario == "hocm_lvot_obstruction") && phi_c < 0.25)
+          if ((cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
+               cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
+               cfg.scenario == "aortic_stenosis_concentric") && phi_c < 0.25)
             purk_boost = 1.65;
-          // Hypertrophic myofiber disarray slows local conduction across thickened septum
-          const double disarray_slow = 1.0 - 0.52 * hocm_c;
+          // Hypertrophic myofiber disarray or DCM conduction slowing
+          const double disarray_slow = (cfg.scenario == "dcm_mr_failure") ? 0.65 : (1.0 - 0.52 * hocm_c);
 
           Tensor<2, 3> D;
           for (unsigned int a = 0; a < 3; ++a)
@@ -902,14 +974,17 @@ namespace
         if (s_viability[i] < 0.2)
           continue;
 
-        if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" || cfg.scenario == "hocm_lvot_obstruction")
+        if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
+            cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
+            cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure")
         {
-          // Multi-focal Purkinje endocardial/subendocardial breakthroughs (apical-septal, anterior-apical, posterior-mid)
+          // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)
           {
-            if ((X - Point<3>(-0.014, -0.050, 0.005)).norm() < 0.019) stim_delay[i] = 0.000;
-            else if ((X - Point<3>(0.014, -0.056, -0.010)).norm() < 0.019) stim_delay[i] = 0.005;
-            else if ((X - Point<3>(-0.004, -0.068, 0.000)).norm() < 0.018) stim_delay[i] = 0.003;
+            if ((X - Point<3>(-0.014, -0.050, 0.005)).norm() < 0.022) stim_delay[i] = 0.000;
+            else if ((X - Point<3>(0.014, -0.056, -0.010)).norm() < 0.022) stim_delay[i] = 0.005;
+            else if ((X - Point<3>(-0.004, -0.068, 0.000)).norm() < 0.022) stim_delay[i] = 0.003;
+            else if (cfg.scenario == "apical_aneurysm_thrombus" && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
           }
         }
         else if (cfg.scenario == "lbbb_dyssynchrony")
@@ -1219,9 +1294,13 @@ namespace
             const double lam_n = std::sqrt(I4n);
             const double ef = std::max(I4f - 1.0, 0.0);
 
-            // Frank-Starling length-dependent active stress modulation (thick-wall HOCM calibration)
-            const double wall_cal = (cfg.scenario == "hocm_lvot_obstruction") ? 0.74 : 1.0;
-            const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.38, 1.95);
+            // Frank-Starling length-dependent active stress modulation (thick-wall HOCM/AS & weak-DCM calibration)
+            const double wall_cal = (cfg.scenario == "hocm_lvot_obstruction")
+                                        ? 0.74
+                                        : ((cfg.scenario == "aortic_stenosis_concentric")
+                                               ? 0.72
+                                               : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0));
+            const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.35, 1.95);
             const double Ta_eff  = Ta_c * fs_gain;
 
             // 1st Piola-Kirchhoff stress P = P_iso + P_fiber_pas + P_act
@@ -1452,10 +1531,14 @@ namespace
         }
       };
 
-      // Initialize at End-Diastole (p_ED = 9.5 mmHg normal, 16.0 mmHg stiff diastolic HOCM)
+      // Initialize at End-Diastole (elevated filling pressure in HOCM / DCM-MR / AS / Aneurysm)
       const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
+      const bool is_dcm  = (cfg.scenario == "dcm_mr_failure");
+      const bool is_as   = (cfg.scenario == "aortic_stenosis_concentric");
+      const bool is_aneu = (cfg.scenario == "apical_aneurysm_thrombus");
+      const double p_ed_init = is_dcm ? 18.5 : (is_hocm ? 16.0 : (is_as ? 15.0 : (is_aneu ? 14.0 : 9.5)));
       std::vector<double> Ta(ns, 0.0);
-      double p_lv_mmhg = is_hocm ? 16.0 : 9.5;
+      double p_lv_mmhg = p_ed_init;
       double p_ao_mmhg = clamp_d(cfg.afterload_mmhg, 55.0, 160.0) * 0.86;
       double p_wk_mmhg = p_ao_mmhg;
       disp = 0.0;
@@ -1616,7 +1699,7 @@ namespace
 
         if (phase == 0) // IVC: hold V == v_ivc_target while p_lv rises until p_lv >= p_ao
         {
-          double p_try = std::max(p_lv_mmhg, is_hocm ? 16.0 : 9.5);
+          double p_try = std::max(p_lv_mmhg, p_ed_init);
           double v_try = eval_vol(p_try);
           // Compliance estimate dV/dP ~ 0.65 mL/mmHg
           for (int k = 0; k < 4; ++k)
@@ -1635,17 +1718,19 @@ namespace
             phase = 1; // Open aortic valve -> Systolic Ejection!
         }
 
-        if (phase == 1) // Systolic Ejection: Q_ao = -(V - V_prev)/dt, p_lv = p_ao(Q_ao) + R_lvot_dyn*Q_ao
+        if (phase == 1) // Systolic Ejection: Q_ao = -(V - V_prev)/dt, p_lv = p_ao(Q_ao) + R_outflow*Q_ao
         {
           double p_try = std::max(p_lv_mmhg, p_ao_mmhg);
           for (int k = 0; k < 6; ++k)
           {
             const double v_try = eval_vol(p_try);
-            const double q_try = std::max(0.0, (v_prev_ml - v_try) / dt);
-            // In HOCM, dynamic SAM narrows LVOT nonlinearly as cavity empties -> 55-75 mmHg subaortic gradient!
+            const double q_tot = std::max(0.0, (v_prev_ml - v_try) / dt);
+            // In DCM-MR, functional mitral regurgitation diverts ~30% of systolic flow back into LA!
+            const double q_try = is_dcm ? (0.68 * q_tot) : q_tot;
+            // Dynamic SAM LVOT resistance in HOCM; fixed severe valvular stenosis in AS!
             const double r_outflow = is_hocm
                 ? (R_av + 0.095 * clamp_d((edv_ml - v_try) / std::max(0.32 * edv_ml, 1.0), 0.20, 1.25))
-                : R_av;
+                : (is_as ? (R_av + 0.135) : R_av);
             const double p_target = clamp_d(wk_step(q_try) + r_outflow * q_try, 40.0, 260.0);
             if (std::abs(p_target - p_try) < 0.6)
             {
@@ -1688,17 +1773,17 @@ namespace
           p_ao_mmhg = wk_step(0.0);
           p_wk_mmhg = p_ao_mmhg;
 
-          if (p_lv_mmhg <= (is_hocm ? 17.5 : 11.5) || t_frac > 0.54)
+          if (p_lv_mmhg <= (p_ed_init + 1.5) || t_frac > 0.54)
             phase = 3; // Open mitral valve -> Diastolic Filling!
         }
 
         if (phase == 3) // Diastolic Filling: passive E-wave + atrial contraction A-wave
         {
-          // Physiological left atrial driving pressure (elevated LA + strong A-wave kick in stiff HOCM!)
-          const double a_amp  = is_hocm ? 5.8 : 3.8;
+          // Physiological left atrial driving pressure (elevated LA + strong A-wave kick in stiff HOCM/AS/DCM!)
+          const double a_amp  = (is_hocm || is_as) ? 5.8 : (is_dcm ? 4.5 : 3.8);
           const double a_wave = a_amp * std::exp(-std::pow((t_frac - 0.88) / 0.055, 2.0));
-          const double p_la   = (is_hocm ? 17.2 : 10.5) + a_wave;
-          double p_try = clamp_d(p_la - 1.5, 4.5, 28.0);
+          const double p_la   = (p_ed_init + 1.2) + a_wave;
+          double p_try = clamp_d(p_la - 1.5, 4.5, 30.0);
           for (int k = 0; k < 3; ++k)
           {
             const double v_try = eval_vol(p_try);
@@ -1737,7 +1822,9 @@ namespace
       const unsigned int nf = dof_f_scal.n_dofs();
       const unsigned int ns = dof_s_scal.n_dofs();
       const bool is_hocm = (cfg.scenario == "hocm_lvot_obstruction");
-      const int n_sub = is_hocm ? 3 : 2; // 180 steps for high-speed HOCM LVOT jet, 120 for standard cases
+      const bool is_dcm  = (cfg.scenario == "dcm_mr_failure");
+      const bool is_as   = (cfg.scenario == "aortic_stenosis_concentric");
+      const int n_sub = (is_hocm || is_as) ? 3 : 2; // 180 steps for high-speed stenotic jets, 120 for standard
       const int n_cfd_steps = n_mech * n_sub;
       const double dt_f = T_cycle / static_cast<double>(n_cfd_steps);
 
@@ -2118,14 +2205,22 @@ namespace
         const bool aortic_open = (ph == 1 && dvol_dt < -1e-7);
 
         // Compute parabolic mitral inflow peak velocity matching exact geometric expansion dvol_dt
-        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : MITRAL_CX;
-        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : MITRAL_R;
+        const double mv_cx = is_hocm ? (-0.31 * R_ENDO_REF) : (is_dcm ? (-0.42 * R_ENDO_REF) : MITRAL_CX);
+        const double mv_r  = is_hocm ? (0.33 * R_ENDO_REF) : (is_dcm ? (0.44 * R_ENDO_REF) : MITRAL_R);
         double v_mitral_peak = 0.0;
         if (mitral_open)
         {
           const double A_mitral = PI * mv_r * mv_r;
           // Parabolic profile average = 0.5 * v_peak -> v_peak = 2 * Q / A
           v_mitral_peak = clamp_d(2.0 * dvol_dt / std::max(A_mitral, 1e-6), 0.0, 2.0);
+        }
+        // In DCM-MR, functional systolic mitral regurgitation creates a retrograde jet through mitral orifice during systole!
+        const bool mitral_regurg = (is_dcm && aortic_open);
+        double v_mr_peak = 0.0;
+        if (mitral_regurg)
+        {
+          const double A_mr = PI * (0.55 * mv_r) * (0.55 * mv_r);
+          v_mr_peak = clamp_d(0.64 * (-dvol_dt) / std::max(A_mr, 1e-6), 0.0, 2.4);
         }
 
         // Apply Dirichlet BCs for each component cleanly on a copy or per-component
@@ -2147,6 +2242,17 @@ namespace
               // Slightly tilted transmitral jet toward lateral-apical wall -> classic LV diastolic vortex ring!
               bc_vel[0][i] = w_ale[0][i] + 0.24 * v_mitral_peak * prof;
               bc_vel[1][i] = w_ale[1][i] - 0.97 * v_mitral_peak * prof;
+              bc_vel[2][i] = w_ale[2][i];
+            }
+            else if (mitral_regurg && f_is_mitral[i])
+            {
+              // Retrograde systolic mitral regurgitant jet exiting upward into LA!
+              const double dx = ref_pts_f[i][0] - mv_cx;
+              const double dz = ref_pts_f[i][2] - MITRAL_CZ;
+              const double r2 = (dx * dx + dz * dz) / (mv_r * mv_r);
+              const double prof = std::max(0.0, 1.0 - r2);
+              bc_vel[0][i] = w_ale[0][i] - 0.18 * v_mr_peak * prof;
+              bc_vel[1][i] = w_ale[1][i] + 0.98 * v_mr_peak * prof;
               bc_vel[2][i] = w_ale[2][i];
             }
             else if (aortic_open && f_is_aortic[i])
@@ -2292,7 +2398,7 @@ namespace
             v_tmp[c] = vn;
           }
           double um = std::sqrt(v_tmp[0] * v_tmp[0] + v_tmp[1] * v_tmp[1] + v_tmp[2] * v_tmp[2]);
-          const double u_cap = is_hocm ? 3.5 : 2.2;
+          const double u_cap = (is_hocm || is_as) ? 3.5 : (is_dcm ? 2.6 : 2.2);
           if (um > u_cap)
           {
             const double sc = u_cap / um;

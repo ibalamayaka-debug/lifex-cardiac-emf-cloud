@@ -9,7 +9,15 @@ export interface Env {
 }
 
 interface EMFSimParams {
-  scenario: 'hocm_lvot_obstruction' | 'sinus_healthy' | 'lbbb_dyssynchrony' | 'ischemic_scar' | 'crt_pacing';
+  scenario:
+    | 'hocm_lvot_obstruction'
+    | 'dcm_mr_failure'
+    | 'apical_aneurysm_thrombus'
+    | 'aortic_stenosis_concentric'
+    | 'sinus_healthy'
+    | 'lbbb_dyssynchrony'
+    | 'ischemic_scar'
+    | 'crt_pacing';
   heart_rate_bpm: number;
   conduction_scale: number;
   active_tension_kpa: number;
@@ -45,6 +53,12 @@ function normalize(raw: Partial<EMFSimParams>): EMFSimParams {
   const scenario: EMFSimParams['scenario'] =
     sRaw === 'hocm_lvot_obstruction'
       ? 'hocm_lvot_obstruction'
+      : sRaw === 'dcm_mr_failure'
+      ? 'dcm_mr_failure'
+      : sRaw === 'apical_aneurysm_thrombus'
+      ? 'apical_aneurysm_thrombus'
+      : sRaw === 'aortic_stenosis_concentric'
+      ? 'aortic_stenosis_concentric'
       : sRaw === 'lbbb_dyssynchrony'
       ? 'lbbb_dyssynchrony'
       : sRaw === 'ischemic_scar'
