@@ -334,12 +334,12 @@ namespace
     }
     if (scenario == "takotsubo_apical_ballooning")
     {
-      // Takotsubo "Broken Heart": hypercontractile basal ring (1.18) vs stunned akinetic mid-apex (0.14)!
-      if (X[1] <= -0.046) return 0.14;
+      // Takotsubo "Broken Heart": hypercontractile basal ring (1.18) vs electrically viable stunned mid-apex (0.30)!
+      if (X[1] <= -0.046) return 0.30;
       if (X[1] >= -0.026) return 1.18;
       const double s  = (X[1] + 0.046) / 0.020;
       const double sm = s * s * (3.0 - 2.0 * s);
-      return 0.14 + 1.04 * sm;
+      return 0.30 + 0.88 * sm;
     }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
@@ -1089,7 +1089,7 @@ namespace
             if ((X - Point<3>(-0.014, -0.050, 0.005)).norm() < 0.022) stim_delay[i] = 0.000;
             else if ((X - Point<3>(0.014, -0.056, -0.010)).norm() < 0.022) stim_delay[i] = 0.005;
             else if ((X - Point<3>(-0.004, -0.068, 0.000)).norm() < 0.022) stim_delay[i] = 0.003;
-            else if (cfg.scenario == "apical_aneurysm_thrombus" && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
+            else if ((cfg.scenario == "apical_aneurysm_thrombus" || cfg.scenario == "takotsubo_apical_ballooning") && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
           }
         }
         else if (cfg.scenario == "wpw_preexcitation")

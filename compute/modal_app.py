@@ -71,7 +71,7 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v16-takotsubo-athlete",
+            "rev": "v16b-takotsubo-fix",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
                 "takotsubo_apical_ballooning",
