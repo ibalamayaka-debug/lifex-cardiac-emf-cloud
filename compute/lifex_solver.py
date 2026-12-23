@@ -48,6 +48,8 @@ class EMFSimParams:
             "dcm_mr_failure",
             "apical_aneurysm_thrombus",
             "aortic_stenosis_concentric",
+            "wpw_preexcitation",
+            "rbbb_strain",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

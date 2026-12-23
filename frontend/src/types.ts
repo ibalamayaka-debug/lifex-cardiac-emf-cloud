@@ -3,6 +3,8 @@ export type ScenarioMode =
   | 'dcm_mr_failure'
   | 'apical_aneurysm_thrombus'
   | 'aortic_stenosis_concentric'
+  | 'wpw_preexcitation'
+  | 'rbbb_strain'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

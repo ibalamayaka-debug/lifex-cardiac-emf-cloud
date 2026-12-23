@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '⚡ 预激综合征 WPW 旁路提前激动 (Delta 波 · 基底-心尖对撞)',
+      p: { scenario: 'wpw_preexcitation', heart_rate_bpm: 98, conduction_scale: 1.05, active_tension_kpa: 130, afterload_mmhg: 90, wall_stiffness_kpa: 14.0 },
+    },
+    {
+      label: '🔄 右束支传导阻滞 RBBB + 高负荷 (侧壁→间隔反向激动)',
+      p: { scenario: 'rbbb_strain', heart_rate_bpm: 84, conduction_scale: 0.72, active_tension_kpa: 118, afterload_mmhg: 112, wall_stiffness_kpa: 17.0 },
+    },
+    {
       label: '🫧 扩张型心衰 + 二尖瓣反流 DCM-MR (EDV ~225mL · 收缩双股射流)',
       p: { scenario: 'dcm_mr_failure', heart_rate_bpm: 92, conduction_scale: 0.78, active_tension_kpa: 185, afterload_mmhg: 68, wall_stiffness_kpa: 11.0 },
     },
@@ -261,6 +269,8 @@ export const App: React.FC = () => {
               <option value="dcm_mr_failure">{t.scenDcmMr}</option>
               <option value="apical_aneurysm_thrombus">{t.scenAneurysm}</option>
               <option value="aortic_stenosis_concentric">{t.scenAsLvh}</option>
+              <option value="wpw_preexcitation">{t.scenWpw}</option>
+              <option value="rbbb_strain">{t.scenRbbb}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>
@@ -381,7 +391,7 @@ export const App: React.FC = () => {
           <section className="panel-section">
             <div className="section-title"><Database size={14} /> {t.recentCases}</div>
             <div className="cache-list">
-              {cachedList.slice(0, 16).map((c) => (
+              {cachedList.map((c) => (
                 <button
                   key={c.case_key}
                   type="button"

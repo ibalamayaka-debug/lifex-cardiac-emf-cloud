@@ -14,6 +14,8 @@ interface EMFSimParams {
     | 'dcm_mr_failure'
     | 'apical_aneurysm_thrombus'
     | 'aortic_stenosis_concentric'
+    | 'wpw_preexcitation'
+    | 'rbbb_strain'
     | 'sinus_healthy'
     | 'lbbb_dyssynchrony'
     | 'ischemic_scar'
@@ -59,6 +61,10 @@ function normalize(raw: Partial<EMFSimParams>): EMFSimParams {
       ? 'apical_aneurysm_thrombus'
       : sRaw === 'aortic_stenosis_concentric'
       ? 'aortic_stenosis_concentric'
+      : sRaw === 'wpw_preexcitation'
+      ? 'wpw_preexcitation'
+      : sRaw === 'rbbb_strain'
+      ? 'rbbb_strain'
       : sRaw === 'lbbb_dyssynchrony'
       ? 'lbbb_dyssynchrony'
       : sRaw === 'ischemic_scar'
@@ -221,7 +227,7 @@ export default {
 
       const idxRaw = await env.LIFEX_EMF_KV.get('index:cases');
       const idxList: Array<{ case_key: string }> = idxRaw ? JSON.parse(idxRaw) : [];
-      const updated = [payload.metrics as { case_key: string }, ...idxList.filter((x) => x.case_key !== caseKey)].slice(0, 24);
+      const updated = [payload.metrics as { case_key: string }, ...idxList.filter((x) => x.case_key !== caseKey)].slice(0, 48);
       await Promise.all([
         env.LIFEX_EMF_KV.put('index:cases', JSON.stringify(updated)),
         env.RATE_LIMIT_KV.put(rlKey, String(used + 1), { expirationTtl: 3900 }),

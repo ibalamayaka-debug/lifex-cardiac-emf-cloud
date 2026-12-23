@@ -987,6 +987,21 @@ namespace
             else if (cfg.scenario == "apical_aneurysm_thrombus" && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
           }
         }
+        else if (cfg.scenario == "wpw_preexcitation")
+        {
+          // Wolff-Parkinson-White (WPW) accessory pathway: early basal-lateral epicardial pre-excitation (t=0)
+          // colliding with delayed normal Purkinje apical activation (t=24 ms) -> delta wave ECG!
+          if (phi_transmural[i] > 0.55 && X[0] > 0.018 && X[1] > -0.028 && std::abs(X[2]) < 0.018)
+            stim_delay[i] = 0.000;
+          else if (phi_transmural[i] < 0.45 && (X - Point<3>(-0.010, -0.056, 0.004)).norm() < 0.020)
+            stim_delay[i] = 0.024;
+        }
+        else if (cfg.scenario == "rbbb_strain")
+        {
+          // Right Bundle Branch Block + RV pressure strain: lateral-wall-first activation sweeping backward to septum!
+          if (X[0] > 0.016 && X[1] > -0.058 && X[1] < -0.018 && std::abs(X[2]) < 0.020)
+            stim_delay[i] = 0.000;
+        }
         else if (cfg.scenario == "lbbb_dyssynchrony")
         {
           // Right-bundle septal breakthrough ONLY (left bundle blocked -> slow septal-to-lateral sweep!)

@@ -71,7 +71,7 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v11-dcm-aneurysm-as",
+            "rev": "v12-wpw-rbbb",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
                 "dcm_mr_failure",
