@@ -13,6 +13,8 @@ export type ScenarioMode =
   | 'brugada_epicardial'
   | 'takotsubo_apical_ballooning'
   | 'athlete_eccentric_lvh'
+  | 'cardiac_sarcoidosis_patch'
+  | 'long_qt_repolarization'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

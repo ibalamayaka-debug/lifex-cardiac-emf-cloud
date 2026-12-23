@@ -341,6 +341,22 @@ namespace
       const double sm = s * s * (3.0 - 2.0 * s);
       return 0.30 + 0.88 * sm;
     }
+    if (scenario == "cardiac_sarcoidosis_patch")
+    {
+      // Cardiac Sarcoidosis: focal basal-anterior-septal granulomatous inflammation patch (sparing apex!)
+      const Point<3> c_sarc(-0.018, -0.022, 0.014);
+      const double   dist = (X - c_sarc).norm();
+      if (dist <= 0.014) return 0.24;
+      if (dist >= 0.026) return 1.0;
+      const double s  = (dist - 0.014) / 0.012;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.24 + 0.76 * sm;
+    }
+    if (scenario == "long_qt_repolarization")
+    {
+      // Congenital Long QT Syndrome (LQTS): transmural repolarization & excitability dispersion
+      return 0.88;
+    }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
     // Anterior-apical LAD territory infarct center
@@ -1024,12 +1040,15 @@ namespace
                cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
                cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "brugada_epicardial" ||
                cfg.scenario == "amyloid_restrictive" || cfg.scenario == "takotsubo_apical_ballooning" ||
-               cfg.scenario == "athlete_eccentric_lvh") && phi_c < 0.25)
+               cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
+               cfg.scenario == "long_qt_repolarization") && phi_c < 0.25)
             purk_boost = (cfg.scenario == "athlete_eccentric_lvh") ? 1.80 : 1.65;
-          // Hypertrophic myofiber disarray, amyloid infiltration, or DCM conduction slowing
+          // Hypertrophic myofiber disarray, amyloid infiltration, LQTS slowing, or DCM conduction slowing
           const double disarray_slow = (cfg.scenario == "dcm_mr_failure")
                                            ? 0.65
-                                           : ((cfg.scenario == "amyloid_restrictive") ? 0.72 : (1.0 - 0.52 * hocm_c));
+                                           : ((cfg.scenario == "amyloid_restrictive")
+                                                  ? 0.72
+                                                  : ((cfg.scenario == "long_qt_repolarization") ? 0.76 : (1.0 - 0.52 * hocm_c)));
 
           Tensor<2, 3> D;
           for (unsigned int a = 0; a < 3; ++a)
@@ -1081,7 +1100,8 @@ namespace
             cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure" ||
             cfg.scenario == "hfpef_hypertensive" || cfg.scenario == "amyloid_restrictive" ||
             cfg.scenario == "brugada_epicardial" || cfg.scenario == "takotsubo_apical_ballooning" ||
-            cfg.scenario == "athlete_eccentric_lvh")
+            cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
+            cfg.scenario == "long_qt_repolarization")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)

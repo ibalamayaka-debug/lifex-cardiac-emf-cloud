@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🧬 心脏结节病基底室间隔肉芽肿 (非缺血性传导阻滞 · 心尖保留)',
+      p: { scenario: 'cardiac_sarcoidosis_patch', heart_rate_bpm: 78, conduction_scale: 0.84, active_tension_kpa: 124, afterload_mmhg: 92, wall_stiffness_kpa: 18.0 },
+    },
+    {
+      label: '〰️ 先天性长 QT 综合征 LQTS (跨壁复极离散 · 58 bpm 心动过缓高危)',
+      p: { scenario: 'long_qt_repolarization', heart_rate_bpm: 58, conduction_scale: 0.78, active_tension_kpa: 126, afterload_mmhg: 90, wall_stiffness_kpa: 14.5 },
+    },
+    {
       label: '💔 Takotsubo 应激性心尖球囊综合征 (基底超强收缩 + 心尖急性顿抑)',
       p: { scenario: 'takotsubo_apical_ballooning', heart_rate_bpm: 96, conduction_scale: 0.96, active_tension_kpa: 145, afterload_mmhg: 88, wall_stiffness_kpa: 14.0 },
     },
@@ -311,6 +319,8 @@ export const App: React.FC = () => {
               <option value="brugada_epicardial">{t.scenBrugada}</option>
               <option value="takotsubo_apical_ballooning">{t.scenTakotsubo}</option>
               <option value="athlete_eccentric_lvh">{t.scenAthlete}</option>
+              <option value="cardiac_sarcoidosis_patch">{t.scenSarcoid}</option>
+              <option value="long_qt_repolarization">{t.scenLqts}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

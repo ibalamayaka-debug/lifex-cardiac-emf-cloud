@@ -71,9 +71,11 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v16b-takotsubo-fix",
+            "rev": "v17-lqts-sarcoid",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
+                "cardiac_sarcoidosis_patch",
+                "long_qt_repolarization",
                 "takotsubo_apical_ballooning",
                 "athlete_eccentric_lvh",
                 "amyloid_restrictive",

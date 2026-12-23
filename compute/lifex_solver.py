@@ -58,6 +58,8 @@ class EMFSimParams:
             "brugada_epicardial",
             "takotsubo_apical_ballooning",
             "athlete_eccentric_lvh",
+            "cardiac_sarcoidosis_patch",
+            "long_qt_repolarization",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",
