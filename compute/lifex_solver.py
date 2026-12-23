@@ -62,6 +62,8 @@ class EMFSimParams:
             "long_qt_repolarization",
             "peripartum_cardiomyopathy",
             "fabry_concentric_hypertrophy",
+            "lvnc_hypertrabeculated",
+            "chagas_apical_fibrosis",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🧽 左室致密化不全 LVNC (心尖海绵状肌小梁 + 薄致密层 · 82 bpm)',
+      p: { scenario: 'lvnc_hypertrabeculated', heart_rate_bpm: 82, conduction_scale: 0.88, active_tension_kpa: 138, afterload_mmhg: 84, wall_stiffness_kpa: 13.0 },
+    },
+    {
+      label: '🦠 慢性恰加斯心肌病 Chagas (心尖指状微瘤 + 下侧壁双灶纤维化)',
+      p: { scenario: 'chagas_apical_fibrosis', heart_rate_bpm: 76, conduction_scale: 0.78, active_tension_kpa: 134, afterload_mmhg: 86, wall_stiffness_kpa: 17.5 },
+    },
+    {
       label: '🤰 围产期心肌病 PPCM (薄壁扩张低动力 · 105 bpm 代偿性心率)',
       p: { scenario: 'peripartum_cardiomyopathy', heart_rate_bpm: 105, conduction_scale: 0.94, active_tension_kpa: 135, afterload_mmhg: 76, wall_stiffness_kpa: 11.5 },
     },
@@ -331,6 +339,8 @@ export const App: React.FC = () => {
               <option value="long_qt_repolarization">{t.scenLqts}</option>
               <option value="peripartum_cardiomyopathy">{t.scenPpcm}</option>
               <option value="fabry_concentric_hypertrophy">{t.scenFabry}</option>
+              <option value="lvnc_hypertrabeculated">{t.scenLvnc}</option>
+              <option value="chagas_apical_fibrosis">{t.scenChagas}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

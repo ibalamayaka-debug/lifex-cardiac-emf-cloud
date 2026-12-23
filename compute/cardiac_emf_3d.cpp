@@ -198,6 +198,19 @@ namespace
       // Anderson-Fabry Lysosomal Storage Disease: compact cavity inside severe diffuse concentric hypertrophy
       return Point<3>(0.91 * R_ENDO_REF * p0[1], -0.95 * L_ENDO_REF * p0[0], 0.91 * R_ENDO_REF * p0[2]);
     }
+    if (scenario == "lvnc_hypertrabeculated")
+    {
+      // Left Ventricular Non-Compaction (LVNC): mildly dilated spongy trabeculated cavity (EDV ~152 mL)
+      return Point<3>(1.10 * R_ENDO_REF * p0[1], -1.06 * L_ENDO_REF * p0[0], 1.10 * R_ENDO_REF * p0[2]);
+    }
+    if (scenario == "chagas_apical_fibrosis")
+    {
+      // Chronic Chagas Cardiomyopathy: mildly dilated LV with protruding narrow-necked apical finger-like micro-aneurysm!
+      const double env = (r > 1e-6) ? apical_aneurysm_env(ux) : 0.0;
+      const double R_local = 1.10 * R_ENDO_REF + 0.0036 * (r * r) * env;
+      const double L_local = 1.05 * L_ENDO_REF + 0.0075 * (r * r) * env;
+      return Point<3>(R_local * p0[1], -L_local * p0[0], R_local * p0[2]);
+    }
     return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
@@ -294,6 +307,25 @@ namespace
       // Anderson-Fabry Disease: diffuse severe concentric storage hypertrophy (~17.0 mm wall!)
       const double R = 0.91 * R_ENDO_REF + tau * (1.54 * H_WALL_REF);
       const double L = 0.95 * L_ENDO_REF + tau * (1.42 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "lvnc_hypertrabeculated")
+    {
+      // LVNC: thin compacted epicardial shell (~9.0 mm effective compacted thickness)
+      const double R = 1.10 * R_ENDO_REF + tau * (0.82 * H_WALL_REF);
+      const double L = 1.06 * L_ENDO_REF + tau * (0.84 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "chagas_apical_fibrosis")
+    {
+      // Chronic Chagas: mild dilation + markedly thinned apical aneurysm wall
+      const double env    = apical_aneurysm_env(ux);
+      const double R_endo = 1.10 * R_ENDO_REF + 0.0036 * env;
+      const double L_endo = 1.05 * L_ENDO_REF + 0.0075 * env;
+      const double H_wall = 0.92 * H_WALL_REF * (1.0 - 0.36 * env);
+      const double H_apex = 0.92 * H_APEX_REF * (1.0 - 0.30 * env);
+      const double R      = R_endo + tau * H_wall;
+      const double L      = L_endo + tau * H_apex;
       return Point<3>(R * uy, -L * ux, R * uz);
     }
     const double R = R_ENDO_REF + tau * H_WALL_REF;
@@ -396,6 +428,27 @@ namespace
       const double s  = (dist - 0.013) / 0.012;
       const double sm = s * s * (3.0 - 2.0 * s);
       return 0.32 + 0.64 * sm;
+    }
+    if (scenario == "lvnc_hypertrabeculated")
+    {
+      // LVNC: spongy apical-lateral non-compacted hypokinetic zone (viable electrically >= 0.52)
+      const double y_rel = (-X[1] - 0.036) / 0.034;
+      const double t = clamp_d(y_rel, 0.0, 1.0);
+      const double sm = t * t * (3.0 - 2.0 * t);
+      return 0.94 - 0.42 * sm;
+    }
+    if (scenario == "chagas_apical_fibrosis")
+    {
+      // Chronic Chagas: focal apical + basal-inferolateral replacement fibrosis (keep >= 0.28 so Purkinje excites cleanly)
+      const Point<3> c_inf(0.018, -0.026, -0.016);
+      const double d_inf = (X - c_inf).norm();
+      double v_inf = 1.0;
+      if (d_inf <= 0.012) v_inf = 0.28;
+      else if (d_inf < 0.024) { const double s = (d_inf - 0.012) / 0.012; v_inf = 0.28 + 0.72 * s * s * (3.0 - 2.0 * s); }
+      double v_ap = 1.0;
+      if (X[1] <= -0.060) v_ap = 0.28;
+      else if (X[1] < -0.046) { const double s = (X[1] + 0.060) / 0.014; v_ap = 0.28 + 0.72 * s * s * (3.0 - 2.0 * s); }
+      return std::min(v_inf, v_ap);
     }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
@@ -1082,16 +1135,23 @@ namespace
                cfg.scenario == "amyloid_restrictive" || cfg.scenario == "takotsubo_apical_ballooning" ||
                cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
                cfg.scenario == "long_qt_repolarization" || cfg.scenario == "peripartum_cardiomyopathy" ||
-               cfg.scenario == "fabry_concentric_hypertrophy") && phi_c < 0.25)
+               cfg.scenario == "fabry_concentric_hypertrophy" || cfg.scenario == "lvnc_hypertrabeculated" ||
+               cfg.scenario == "chagas_apical_fibrosis") && phi_c < 0.25)
             purk_boost = (cfg.scenario == "fabry_concentric_hypertrophy")
                              ? 1.95
                              : ((cfg.scenario == "athlete_eccentric_lvh") ? 1.80 : 1.65);
-          // Hypertrophic myofiber disarray, amyloid infiltration, LQTS slowing, or DCM conduction slowing
+          // Hypertrophic myofiber disarray, amyloid infiltration, LQTS/Chagas slowing, or DCM conduction slowing
           const double disarray_slow = (cfg.scenario == "dcm_mr_failure")
                                            ? 0.65
-                                           : ((cfg.scenario == "amyloid_restrictive")
-                                                  ? 0.72
-                                                  : ((cfg.scenario == "long_qt_repolarization") ? 0.76 : (1.0 - 0.52 * hocm_c)));
+                                           : ((cfg.scenario == "chagas_apical_fibrosis")
+                                                  ? 0.68
+                                                  : ((cfg.scenario == "amyloid_restrictive")
+                                                         ? 0.72
+                                                         : ((cfg.scenario == "long_qt_repolarization")
+                                                                ? 0.76
+                                                                : ((cfg.scenario == "lvnc_hypertrabeculated")
+                                                                       ? 0.84
+                                                                       : (1.0 - 0.52 * hocm_c)))));
 
           Tensor<2, 3> D;
           for (unsigned int a = 0; a < 3; ++a)
@@ -1145,7 +1205,8 @@ namespace
             cfg.scenario == "brugada_epicardial" || cfg.scenario == "takotsubo_apical_ballooning" ||
             cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
             cfg.scenario == "long_qt_repolarization" || cfg.scenario == "peripartum_cardiomyopathy" ||
-            cfg.scenario == "fabry_concentric_hypertrophy")
+            cfg.scenario == "fabry_concentric_hypertrophy" || cfg.scenario == "lvnc_hypertrabeculated" ||
+            cfg.scenario == "chagas_apical_fibrosis")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)
@@ -1153,7 +1214,7 @@ namespace
             if ((X - Point<3>(-0.014, -0.050, 0.005)).norm() < 0.022) stim_delay[i] = 0.000;
             else if ((X - Point<3>(0.014, -0.056, -0.010)).norm() < 0.022) stim_delay[i] = 0.005;
             else if ((X - Point<3>(-0.004, -0.068, 0.000)).norm() < 0.022) stim_delay[i] = 0.003;
-            else if ((cfg.scenario == "apical_aneurysm_thrombus" || cfg.scenario == "takotsubo_apical_ballooning") && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
+            else if ((cfg.scenario == "apical_aneurysm_thrombus" || cfg.scenario == "takotsubo_apical_ballooning" || cfg.scenario == "chagas_apical_fibrosis") && (X - Point<3>(-0.015, -0.036, 0.005)).norm() < 0.020) stim_delay[i] = 0.001;
           }
         }
         else if (cfg.scenario == "wpw_preexcitation")

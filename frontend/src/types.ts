@@ -17,6 +17,8 @@ export type ScenarioMode =
   | 'long_qt_repolarization'
   | 'peripartum_cardiomyopathy'
   | 'fabry_concentric_hypertrophy'
+  | 'lvnc_hypertrabeculated'
+  | 'chagas_apical_fibrosis'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

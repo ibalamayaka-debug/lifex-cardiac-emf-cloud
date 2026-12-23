@@ -71,9 +71,11 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v18-ppcm-fabry",
+            "rev": "v19-lvnc-chagas",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
+                "lvnc_hypertrabeculated",
+                "chagas_apical_fibrosis",
                 "peripartum_cardiomyopathy",
                 "fabry_concentric_hypertrophy",
                 "cardiac_sarcoidosis_patch",
