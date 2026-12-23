@@ -15,6 +15,8 @@ export type ScenarioMode =
   | 'athlete_eccentric_lvh'
   | 'cardiac_sarcoidosis_patch'
   | 'long_qt_repolarization'
+  | 'peripartum_cardiomyopathy'
+  | 'fabry_concentric_hypertrophy'
   | 'sinus_healthy'
   | 'lbbb_dyssynchrony'
   | 'ischemic_scar'

@@ -60,6 +60,8 @@ class EMFSimParams:
             "athlete_eccentric_lvh",
             "cardiac_sarcoidosis_patch",
             "long_qt_repolarization",
+            "peripartum_cardiomyopathy",
+            "fabry_concentric_hypertrophy",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

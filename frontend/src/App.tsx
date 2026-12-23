@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '🤰 围产期心肌病 PPCM (薄壁扩张低动力 · 105 bpm 代偿性心率)',
+      p: { scenario: 'peripartum_cardiomyopathy', heart_rate_bpm: 105, conduction_scale: 0.94, active_tension_kpa: 135, afterload_mmhg: 76, wall_stiffness_kpa: 11.5 },
+    },
+    {
+      label: '🧪 法布雷病 Fabry 向心性贮积肥厚 (基底下侧壁纤维化 · 加速传导)',
+      p: { scenario: 'fabry_concentric_hypertrophy', heart_rate_bpm: 74, conduction_scale: 1.15, active_tension_kpa: 158, afterload_mmhg: 108, wall_stiffness_kpa: 26.0 },
+    },
+    {
       label: '🧬 心脏结节病基底室间隔肉芽肿 (非缺血性传导阻滞 · 心尖保留)',
       p: { scenario: 'cardiac_sarcoidosis_patch', heart_rate_bpm: 78, conduction_scale: 0.84, active_tension_kpa: 124, afterload_mmhg: 92, wall_stiffness_kpa: 18.0 },
     },
@@ -321,6 +329,8 @@ export const App: React.FC = () => {
               <option value="athlete_eccentric_lvh">{t.scenAthlete}</option>
               <option value="cardiac_sarcoidosis_patch">{t.scenSarcoid}</option>
               <option value="long_qt_repolarization">{t.scenLqts}</option>
+              <option value="peripartum_cardiomyopathy">{t.scenPpcm}</option>
+              <option value="fabry_concentric_hypertrophy">{t.scenFabry}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>

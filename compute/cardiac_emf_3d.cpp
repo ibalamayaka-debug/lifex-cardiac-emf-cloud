@@ -188,6 +188,16 @@ namespace
       // Endurance Athlete's Heart: physiological eccentric remodeling (enlarged compliant cavity, EDV ~165 mL)
       return Point<3>(1.12 * R_ENDO_REF * p0[1], -1.08 * L_ENDO_REF * p0[0], 1.12 * R_ENDO_REF * p0[2]);
     }
+    if (scenario == "peripartum_cardiomyopathy")
+    {
+      // Peripartum Cardiomyopathy (PPCM): subacute moderately dilated thin-walled globally hypokinetic cavity (EDV ~160 mL)
+      return Point<3>(1.14 * R_ENDO_REF * p0[1], -1.06 * L_ENDO_REF * p0[0], 1.14 * R_ENDO_REF * p0[2]);
+    }
+    if (scenario == "fabry_concentric_hypertrophy")
+    {
+      // Anderson-Fabry Lysosomal Storage Disease: compact cavity inside severe diffuse concentric hypertrophy
+      return Point<3>(0.91 * R_ENDO_REF * p0[1], -0.95 * L_ENDO_REF * p0[0], 0.91 * R_ENDO_REF * p0[2]);
+    }
     return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
@@ -270,6 +280,20 @@ namespace
       // Athlete's Heart: enlarged eccentric cavity + proportionate healthy myocardial hypertrophy (~12.7 mm)
       const double R = 1.12 * R_ENDO_REF + tau * (1.15 * H_WALL_REF);
       const double L = 1.08 * L_ENDO_REF + tau * (1.12 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "peripartum_cardiomyopathy")
+    {
+      // PPCM: moderately dilated cavity with thinned subacute wall (~9.5 mm)
+      const double R = 1.14 * R_ENDO_REF + tau * (0.86 * H_WALL_REF);
+      const double L = 1.06 * L_ENDO_REF + tau * (0.88 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "fabry_concentric_hypertrophy")
+    {
+      // Anderson-Fabry Disease: diffuse severe concentric storage hypertrophy (~17.0 mm wall!)
+      const double R = 0.91 * R_ENDO_REF + tau * (1.54 * H_WALL_REF);
+      const double L = 0.95 * L_ENDO_REF + tau * (1.42 * H_APEX_REF);
       return Point<3>(R * uy, -L * ux, R * uz);
     }
     const double R = R_ENDO_REF + tau * H_WALL_REF;
@@ -356,6 +380,22 @@ namespace
     {
       // Congenital Long QT Syndrome (LQTS): transmural repolarization & excitability dispersion
       return 0.88;
+    }
+    if (scenario == "peripartum_cardiomyopathy")
+    {
+      // PPCM: diffuse non-ischemic systolic hypokinesia (uniformly viable electrically, depressed contractility)
+      return 0.78;
+    }
+    if (scenario == "fabry_concentric_hypertrophy")
+    {
+      // Anderson-Fabry Disease: hallmark basal-inferolateral mid-wall replacement fibrosis patch!
+      const Point<3> c_fabry(0.020, -0.020, -0.018);
+      const double   dist = (X - c_fabry).norm();
+      if (dist <= 0.013) return 0.32;
+      if (dist >= 0.025) return 0.96;
+      const double s  = (dist - 0.013) / 0.012;
+      const double sm = s * s * (3.0 - 2.0 * s);
+      return 0.32 + 0.64 * sm;
     }
     if (scenario != "ischemic_scar" && scenario != "post_crt_scar")
       return 1.0;
@@ -1041,8 +1081,11 @@ namespace
                cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "brugada_epicardial" ||
                cfg.scenario == "amyloid_restrictive" || cfg.scenario == "takotsubo_apical_ballooning" ||
                cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
-               cfg.scenario == "long_qt_repolarization") && phi_c < 0.25)
-            purk_boost = (cfg.scenario == "athlete_eccentric_lvh") ? 1.80 : 1.65;
+               cfg.scenario == "long_qt_repolarization" || cfg.scenario == "peripartum_cardiomyopathy" ||
+               cfg.scenario == "fabry_concentric_hypertrophy") && phi_c < 0.25)
+            purk_boost = (cfg.scenario == "fabry_concentric_hypertrophy")
+                             ? 1.95
+                             : ((cfg.scenario == "athlete_eccentric_lvh") ? 1.80 : 1.65);
           // Hypertrophic myofiber disarray, amyloid infiltration, LQTS slowing, or DCM conduction slowing
           const double disarray_slow = (cfg.scenario == "dcm_mr_failure")
                                            ? 0.65
@@ -1101,7 +1144,8 @@ namespace
             cfg.scenario == "hfpef_hypertensive" || cfg.scenario == "amyloid_restrictive" ||
             cfg.scenario == "brugada_epicardial" || cfg.scenario == "takotsubo_apical_ballooning" ||
             cfg.scenario == "athlete_eccentric_lvh" || cfg.scenario == "cardiac_sarcoidosis_patch" ||
-            cfg.scenario == "long_qt_repolarization")
+            cfg.scenario == "long_qt_repolarization" || cfg.scenario == "peripartum_cardiomyopathy" ||
+            cfg.scenario == "fabry_concentric_hypertrophy")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)
@@ -1457,9 +1501,13 @@ namespace
                                                ? 0.72
                                                : ((cfg.scenario == "amyloid_restrictive")
                                                       ? 0.70
-                                                      : ((cfg.scenario == "hfpef_hypertensive")
-                                                             ? 0.86
-                                                             : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0))));
+                                                      : ((cfg.scenario == "fabry_concentric_hypertrophy")
+                                                             ? 0.75
+                                                             : ((cfg.scenario == "hfpef_hypertensive")
+                                                                    ? 0.86
+                                                                    : ((cfg.scenario == "peripartum_cardiomyopathy")
+                                                                           ? 0.84
+                                                                           : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0))))));
             const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.35, 1.95);
             const double Ta_eff  = Ta_c * fs_gain;
 

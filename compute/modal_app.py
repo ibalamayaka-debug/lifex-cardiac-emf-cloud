@@ -71,9 +71,11 @@ def fastapi_app():
     def health():
         return {
             "status": "ok",
-            "rev": "v17-lqts-sarcoid",
+            "rev": "v18-ppcm-fabry",
             "engine": "lifeX-2.1.0-deal.II-9.6-Trilinos-3D-EMF-MultiPathology",
             "scenarios": [
+                "peripartum_cardiomyopathy",
+                "fabry_concentric_hypertrophy",
                 "cardiac_sarcoidosis_patch",
                 "long_qt_repolarization",
                 "takotsubo_apical_ballooning",
