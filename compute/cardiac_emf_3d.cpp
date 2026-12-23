@@ -160,6 +160,16 @@ namespace
       // Slightly smaller concentric LVH cavity under fixed severe AS
       return Point<3>(0.94 * R_ENDO_REF * p0[1], -0.98 * L_ENDO_REF * p0[0], 0.94 * R_ENDO_REF * p0[2]);
     }
+    if (scenario == "hfpef_hypertensive")
+    {
+      // Concentric hypertensive HFpEF: compact stiff cavity with preserved geometry
+      return Point<3>(0.95 * R_ENDO_REF * p0[1], -0.97 * L_ENDO_REF * p0[0], 0.95 * R_ENDO_REF * p0[2]);
+    }
+    if (scenario == "afib_tachycardia")
+    {
+      // Rapid AFib RVR: shortened diastolic filling -> mildly underfilled compact cavity
+      return Point<3>(0.93 * R_ENDO_REF * p0[1], -0.95 * L_ENDO_REF * p0[0], 0.93 * R_ENDO_REF * p0[2]);
+    }
     return Point<3>(R_ENDO_REF * p0[1], -L_ENDO_REF * p0[0], R_ENDO_REF * p0[2]);
   }
 
@@ -208,6 +218,20 @@ namespace
       const double L = 0.98 * L_ENDO_REF + tau * (1.45 * H_APEX_REF);
       return Point<3>(R * uy, -L * ux, R * uz);
     }
+    if (scenario == "hfpef_hypertensive")
+    {
+      // Concentric hypertensive HFpEF (~14.8 mm stiffened concentric wall)
+      const double R = 0.95 * R_ENDO_REF + tau * (1.34 * H_WALL_REF);
+      const double L = 0.97 * L_ENDO_REF + tau * (1.25 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
+    if (scenario == "afib_tachycardia")
+    {
+      // Rapid AFib RVR underfilled cavity with normal wall thickness
+      const double R = 0.93 * R_ENDO_REF + tau * (1.02 * H_WALL_REF);
+      const double L = 0.95 * L_ENDO_REF + tau * (1.00 * H_APEX_REF);
+      return Point<3>(R * uy, -L * ux, R * uz);
+    }
     const double R = R_ENDO_REF + tau * H_WALL_REF;
     const double L = L_ENDO_REF + tau * H_APEX_REF;
     return Point<3>(R * uy, -L * ux, R * uz);
@@ -242,6 +266,11 @@ namespace
     {
       // Diffuse mild interstitial fibrosis in dilated failing myocardium
       return 0.82;
+    }
+    if (scenario == "hfpef_hypertensive")
+    {
+      // Mild diffuse hypertensive interstitial collagen stiffening
+      return 0.92;
     }
     if (scenario != "ischemic_scar")
       return 1.0;
@@ -976,7 +1005,8 @@ namespace
 
         if (cfg.scenario == "sinus_healthy" || cfg.scenario == "ischemic_scar" ||
             cfg.scenario == "hocm_lvot_obstruction" || cfg.scenario == "apical_aneurysm_thrombus" ||
-            cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure")
+            cfg.scenario == "aortic_stenosis_concentric" || cfg.scenario == "dcm_mr_failure" ||
+            cfg.scenario == "hfpef_hypertensive")
         {
           // Multi-focal Purkinje endocardial/subendocardial breakthroughs
           if (phi_transmural[i] < 0.45)
@@ -1001,6 +1031,16 @@ namespace
           // Right Bundle Branch Block + RV pressure strain: lateral-wall-first activation sweeping backward to septum!
           if (X[0] > 0.016 && X[1] > -0.058 && X[1] < -0.018 && std::abs(X[2]) < 0.020)
             stim_delay[i] = 0.000;
+        }
+        else if (cfg.scenario == "afib_tachycardia")
+        {
+          // Atrial Fibrillation RVR: irregular fragmented AV-nodal/ectopic breakthroughs with temporal dispersion
+          if (phi_transmural[i] < 0.50)
+          {
+            if ((X - Point<3>(-0.012, -0.032, 0.014)).norm() < 0.018) stim_delay[i] = 0.000;
+            else if ((X - Point<3>(0.016, -0.048, -0.012)).norm() < 0.018) stim_delay[i] = 0.016;
+            else if ((X - Point<3>(0.002, -0.066, 0.006)).norm() < 0.017) stim_delay[i] = 0.028;
+          }
         }
         else if (cfg.scenario == "lbbb_dyssynchrony")
         {
@@ -1314,7 +1354,9 @@ namespace
                                         ? 0.74
                                         : ((cfg.scenario == "aortic_stenosis_concentric")
                                                ? 0.72
-                                               : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0));
+                                               : ((cfg.scenario == "hfpef_hypertensive")
+                                                      ? 0.86
+                                                      : ((cfg.scenario == "dcm_mr_failure") ? 0.76 : 1.0)));
             const double fs_gain = clamp_d(1.35 * wall_cal * (1.0 + 1.3 * (lam_f - 0.90)), 0.35, 1.95);
             const double Ta_eff  = Ta_c * fs_gain;
 

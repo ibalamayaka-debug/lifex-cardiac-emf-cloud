@@ -50,6 +50,8 @@ class EMFSimParams:
             "aortic_stenosis_concentric",
             "wpw_preexcitation",
             "rbbb_strain",
+            "hfpef_hypertensive",
+            "afib_tachycardia",
             "lbbb_dyssynchrony",
             "ischemic_scar",
             "crt_pacing",

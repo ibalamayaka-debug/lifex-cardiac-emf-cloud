@@ -189,6 +189,14 @@ export const App: React.FC = () => {
 
   const PRESETS: Array<{ label: string; p: EMFSimParams }> = [
     {
+      label: '💓 高血压僵硬舒张心衰 HFpEF (30 kPa 僵硬壁 · 135 mmHg 后负荷)',
+      p: { scenario: 'hfpef_hypertensive', heart_rate_bpm: 78, conduction_scale: 0.96, active_tension_kpa: 155, afterload_mmhg: 135, wall_stiffness_kpa: 30.0 },
+    },
+    {
+      label: '⚡ 快速房颤 AFib RVR (118 bpm · 碎裂激动 · 低每搏充盈)',
+      p: { scenario: 'afib_tachycardia', heart_rate_bpm: 118, conduction_scale: 0.86, active_tension_kpa: 112, afterload_mmhg: 92, wall_stiffness_kpa: 16.0 },
+    },
+    {
       label: '⚡ 预激综合征 WPW 旁路提前激动 (Delta 波 · 基底-心尖对撞)',
       p: { scenario: 'wpw_preexcitation', heart_rate_bpm: 98, conduction_scale: 1.05, active_tension_kpa: 130, afterload_mmhg: 90, wall_stiffness_kpa: 14.0 },
     },
@@ -271,6 +279,8 @@ export const App: React.FC = () => {
               <option value="aortic_stenosis_concentric">{t.scenAsLvh}</option>
               <option value="wpw_preexcitation">{t.scenWpw}</option>
               <option value="rbbb_strain">{t.scenRbbb}</option>
+              <option value="hfpef_hypertensive">{t.scenHfpef}</option>
+              <option value="afib_tachycardia">{t.scenAfib}</option>
               <option value="sinus_healthy">{t.scenSinus}</option>
               <option value="lbbb_dyssynchrony">{t.scenLbbb}</option>
               <option value="ischemic_scar">{t.scenScar}</option>
